@@ -2726,8 +2726,8 @@ ${secureUrl}`);
 
         function launchAndroidNativePlayer(targetUrl) {
             showToast('📡 Launching native Android stream player...');
-            const intentUrl = 'intent://play?url=' + encodeURIComponent(targetUrl) + '#Intent;scheme=trc-rtsp;package=tacticleRangeCardv.io;end';
-            window.location.href = intentUrl;
+            const customSchemeUrl = 'trc-rtsp://play?url=' + encodeURIComponent(targetUrl);
+            window.location.href = customSchemeUrl;
         }
 
         const isLocalBridgeHost = (
