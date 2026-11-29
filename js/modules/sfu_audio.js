@@ -291,10 +291,20 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
             if (others.length > 0) {
                 if (!isCmd) { btn.dataset.busy = 'true'; if (statusEl && btn.dataset.talking !== 'true') statusEl.innerText = 'CHANNEL BUSY'; }
                 if (lblEl) { lblEl.innerText = 'RX: ' + others[0].identity; lblEl.style.color = '#ef4444'; }
+                try { window.dispatchEvent(new CustomEvent('trc:ptt_start')); } catch(e){}
+                if (typeof window.trcSetPttMediaOverride === 'function') {
+                    window.trcSetPttMediaOverride(true, false);
+                }
             } else {
                 btn.dataset.busy = 'false';
                 if (statusEl && btn.dataset.talking !== 'true') statusEl.innerText = 'STANDBY';
                 if (lblEl) lblEl.innerText = '';
+                if (!isTalking) {
+                    try { window.dispatchEvent(new CustomEvent('trc:ptt_stop')); } catch(e){}
+                    if (typeof window.trcSetPttMediaOverride === 'function') {
+                        window.trcSetPttMediaOverride(false);
+                    }
+                }
             }
         });
 
@@ -344,8 +354,12 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
             // Dispatch event for tactical scanner ducking
             try { window.dispatchEvent(new CustomEvent('trc:ptt_start')); } catch(e){}
 
-            // Mute all incoming speakers while transmitting — prevents self-echo (exclude TRC managed scanner)
-            document.querySelectorAll('audio:not([data-trc-managed="true"])').forEach(function(el){ el.muted = true; });
+            // Mute all incoming speakers, scanner, and active video/stream feeds while transmitting
+            if (typeof window.trcSetPttMediaOverride === 'function') {
+                window.trcSetPttMediaOverride(true);
+            } else {
+                document.querySelectorAll('audio, video').forEach(function(el){ el.muted = true; });
+            }
             (window.sfuAudioElements || []).forEach(function(el){ el.muted = true; });
 
             // 15-second safety watchdog to prevent stuck transmissions
@@ -375,7 +389,11 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
                 if (statusEl) { statusEl.innerText = 'STANDBY'; statusEl.style.color = ''; }
                 if (spk) { spk.innerText = ''; }
                 try { window.dispatchEvent(new CustomEvent('trc:ptt_stop')); } catch(err){}
-                document.querySelectorAll('audio:not([data-trc-managed="true"])').forEach(function(el){ el.muted = false; });
+                if (typeof window.trcSetPttMediaOverride === 'function') {
+                    window.trcSetPttMediaOverride(false);
+                } else {
+                    document.querySelectorAll('audio:not([data-trc-managed="true"])').forEach(function(el){ el.muted = false; });
+                }
                 (window.sfuAudioElements || []).forEach(function(el){ el.muted = false; });
                 return;
             }
@@ -394,7 +412,11 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
                 if (statusEl) { statusEl.innerText = (btn && btn.dataset.busy === 'true') ? 'CHANNEL BUSY' : 'STANDBY'; statusEl.style.color = ''; }
                 if (spk) { spk.innerText = ''; }
                 try { window.dispatchEvent(new CustomEvent('trc:ptt_stop')); } catch(err){}
-                document.querySelectorAll('audio:not([data-trc-managed="true"])').forEach(function(el){ el.muted = false; });
+                if (typeof window.trcSetPttMediaOverride === 'function') {
+                    window.trcSetPttMediaOverride(false);
+                } else {
+                    document.querySelectorAll('audio:not([data-trc-managed="true"])').forEach(function(el){ el.muted = false; });
+                }
                 (window.sfuAudioElements || []).forEach(function(el){ el.muted = false; });
             }
         };
@@ -430,8 +452,12 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
                 }
             } catch(e) {}
 
-            // Restore incoming speakers now that we are done transmitting (exclude TRC managed scanner)
-            document.querySelectorAll('audio:not([data-trc-managed="true"])').forEach(function(el){ el.muted = false; });
+            // Restore incoming speakers, scanner, and video/stream feeds now that we are done transmitting
+            if (typeof window.trcSetPttMediaOverride === 'function') {
+                window.trcSetPttMediaOverride(false);
+            } else {
+                document.querySelectorAll('audio:not([data-trc-managed="true"])').forEach(function(el){ el.muted = false; });
+            }
             (window.sfuAudioElements || []).forEach(function(el){ el.muted = false; });
         };
 

@@ -7289,7 +7289,11 @@ function initializeTacticalDashboard2() {
                 if(recStopBtn) recStopBtn.classList.add('hidden');
             }
 
-            if(killBtn) killBtn.classList.remove('hidden'); // Show shutdown button
+            if(killBtn) {
+                killBtn.classList.remove('hidden'); // Show shutdown button
+                killBtn.style.display = 'flex';
+                killBtn.onclick = null;
+            }
             
             // FORCE SURVEILLANCE FOOTER VISIBLE ON START (Mobile Fix)
             const survFooter = document.getElementById('surveillance-footer');
@@ -7358,8 +7362,13 @@ function initializeTacticalDashboard2() {
         }
         
         placeholder.classList.remove('hidden');
+        placeholder.style.display = '';
         hud.classList.add('hidden');
-        if(killBtn) killBtn.classList.add('hidden'); // Hide shutdown button again
+        if(killBtn) {
+            killBtn.classList.add('hidden'); // Hide shutdown button again
+            killBtn.style.display = '';
+            killBtn.onclick = null;
+        }
         
         // RESTORE all buttons that may have been hidden during image/video review mode
         const _flipBtn = document.getElementById('feed-switch-cam-btn');
@@ -8210,10 +8219,11 @@ function initializeTacticalDashboard2() {
             // 2. If they clicked a native control/button/input block inside, let that action fire instead of zooming
             if (e.target.closest('button') || e.target.closest('select') || e.target.closest('input') || e.target.closest('.relative.bg-gray-900\\/50')) return;
             
-            // EXPLICIT BYPASS: If they click INSIDE the Grid Selectors to load a card, DO NOT trigger auto-zoom container!
+            // EXPLICIT BYPASS: If they click INSIDE the Grid Selectors or Geo Matrix map stage, DO NOT trigger auto-zoom container!
             if (e.target.closest('#dope-cache-list-injection') || 
                 e.target.closest('#sat-archive-list-injection') || 
-                e.target.closest('#vault-list-injection')) {
+                e.target.closest('#vault-list-injection') ||
+                e.target.closest('#geo-matrix-content')) {
                 return;
             }
 
@@ -10907,6 +10917,26 @@ function initializeTacticalDashboard2() {
         }, 100);
     };
 
+    window.trcSetPttMediaOverride = function(active, includeSfuRx = true) {
+        const sfuSet = new Set(window.sfuAudioElements || []);
+        document.querySelectorAll('audio, video').forEach((el) => {
+            const isSfuRx = el.id === 'comms-rx-audio' || sfuSet.has(el);
+            if (active) {
+                if (!includeSfuRx && isSfuRx) {
+                    el.volume = 1.0;
+                    return;
+                }
+                if (el.dataset.pttPrevMuted === undefined) {
+                    el.dataset.pttPrevMuted = el.muted ? '1' : '0';
+                }
+                el.muted = true;
+            } else if (el.dataset.pttPrevMuted !== undefined) {
+                el.muted = (el.dataset.pttPrevMuted === '1');
+                delete el.dataset.pttPrevMuted;
+            }
+        });
+    };
+
     // PTT LOGIC (V8 LiveKit SFU)
     const pttBtn = document.getElementById('ptt-btn');
     if (pttBtn) {
@@ -10917,6 +10947,8 @@ function initializeTacticalDashboard2() {
                 await window.sfuStartPTT();
                 return;
             }
+            window.trcSetPttMediaOverride(true);
+            try { window.dispatchEvent(new CustomEvent('trc:ptt_start')); } catch(err) {}
             pttBtn.classList.add('border-emerald-500', 'bg-emerald-950/20', 'shadow-[0_0_20px_rgba(16,185,129,0.3)]');
             window.pushTacLog(`TRANSMITTING TO SQUAD`, "SYS");
             if (commsChannel) {
@@ -10934,6 +10966,8 @@ function initializeTacticalDashboard2() {
                 await window.sfuStopPTT();
                 return;
             }
+            window.trcSetPttMediaOverride(false);
+            try { window.dispatchEvent(new CustomEvent('trc:ptt_stop')); } catch(err) {}
             pttBtn.classList.remove('border-emerald-500', 'bg-emerald-950/20', 'shadow-[0_0_20px_rgba(16,185,129,0.3)]');
             if (commsChannel) {
                 commsChannel.send({
@@ -12320,6 +12354,9 @@ function initializeTacticalDashboard2() {
             const captureBtn = document.getElementById('surveillance-capture-btn');
             const label = document.getElementById('feed-label-source');
 
+            if (typeof window.stopIsrMainViewport === 'function') {
+                window.stopIsrMainViewport();
+            }
             if (typeof stopFeed === 'function') {
                 stopFeed();
             }
@@ -12333,7 +12370,12 @@ function initializeTacticalDashboard2() {
             if (_survFooter) _survFooter.classList.remove('hidden');
             
             const _killBtn = document.getElementById('feed-kill-btn');
-            if (_killBtn) _killBtn.classList.remove('hidden');
+            if (_killBtn) {
+                _killBtn.classList.remove('hidden');
+                _killBtn.style.display = 'flex';
+                _killBtn.textContent = '✕  CLOSE REVIEW';
+                _killBtn.onclick = window.closeSurveillanceReview;
+            }
 
             if (videoEl) {
                 videoEl.src = "";
@@ -12422,6 +12464,13 @@ function initializeTacticalDashboard2() {
     window.loadSnapshotToViewer = function(item) {
         window.pushTacLog(`RESTORING CAPTURE: ${item.label || 'INTEL'} TO SURVEILLANCE FEED`, "SYS");
         
+        if (typeof window.stopIsrMainViewport === 'function') {
+            window.stopIsrMainViewport();
+        }
+        if (typeof stopFeed === 'function') {
+            stopFeed();
+        }
+
         const panel = document.getElementById('panel-vault');
         if (panel && panel.classList.contains('is-maximized')) {
             window.toggleFullscreen('panel-vault');
@@ -12529,7 +12578,9 @@ function initializeTacticalDashboard2() {
             const killBtn = document.getElementById('feed-kill-btn');
             if (killBtn) {
                 killBtn.classList.remove('hidden');
+                killBtn.style.display = 'flex';
                 killBtn.textContent = '✕  CLOSE REVIEW';
+                killBtn.onclick = window.closeSurveillanceReview;
             }
 
             // RECON CARD ENHANCEMENT: Add REWORK MAP button to Camera Viewer
@@ -12676,8 +12727,29 @@ function initializeTacticalDashboard2() {
                 videoEl.classList.add('hidden');
             }
 
+            const imgViewer = document.getElementById('surveillance-snapshot-viewer');
+            if (imgViewer) {
+                imgViewer.src = "";
+                imgViewer.classList.add('hidden');
+            }
+
+            const cardViewer = document.getElementById('surveillance-card-viewer');
+            if (cardViewer) {
+                cardViewer.innerHTML = "";
+                cardViewer.classList.add('hidden');
+            }
+
+            const mainCanvas = document.getElementById('mainview-isr-canvas');
+            if (mainCanvas) {
+                mainCanvas.classList.add('hidden');
+                mainCanvas.style.display = 'none';
+            }
+
             const placeholder = document.getElementById('surveillance-placeholder');
-            if (placeholder) placeholder.classList.remove('hidden');
+            if (placeholder) {
+                placeholder.classList.remove('hidden');
+                placeholder.style.display = '';
+            }
 
             const floatExitBtn = document.getElementById('video-stream-floating-exit-btn');
             if (floatExitBtn) floatExitBtn.style.display = 'none';
@@ -12685,20 +12757,30 @@ function initializeTacticalDashboard2() {
             const killBtn = document.getElementById('feed-kill-btn');
             if (killBtn) {
                 killBtn.classList.add('hidden');
-                killBtn.style.display = 'none';
+                killBtn.style.display = '';
+                killBtn.onclick = null;
             }
 
             const label = document.getElementById('feed-label-source');
             if (label) label.textContent = "OFFLINE";
 
-            if (window.showToast) window.showToast("⏹️ VIDEO CLOSED - VIEWER RETURNED TO STANDBY");
+            if (window.showToast) window.showToast("⏹️ VIEWER RETURNED TO STANDBY");
         };
 
-        // Keyboard Shortcut: ESC key to close video playback
+        // Keyboard Shortcut: ESC key to close video, snapshot, card review, or ISR feed
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
                 const videoEl = document.getElementById('surveillance-stream');
-                if (videoEl && !videoEl.classList.contains('hidden')) {
+                const imgViewer = document.getElementById('surveillance-snapshot-viewer');
+                const cardViewer = document.getElementById('surveillance-card-viewer');
+                const mainCanvas = document.getElementById('mainview-isr-canvas');
+                if (mainCanvas && !mainCanvas.classList.contains('hidden') && typeof window.stopIsrMainViewport === 'function') {
+                    window.stopIsrMainViewport();
+                } else if (
+                    (videoEl && !videoEl.classList.contains('hidden')) ||
+                    (imgViewer && !imgViewer.classList.contains('hidden')) ||
+                    (cardViewer && !cardViewer.classList.contains('hidden'))
+                ) {
                     window.closeSurveillanceReview();
                 }
             }

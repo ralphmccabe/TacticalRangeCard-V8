@@ -1363,6 +1363,68 @@ body.light-mode .maximize-btn:hover .close-label {
     color: #ffffff !important;
 }
 
+/* Scanner Mini-HUD in Dashboard Header */
+body.light-mode #tac-scanner-mini-hud {
+    background-color: #f8fafc !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06) !important;
+}
+
+body.light-mode #tac-scanner-mini-hud .text-cyan-300,
+body.light-mode #tac-scanner-mini-hud .text-cyan-400,
+body.light-mode #tac-scanner-mini-hud .text-cyan-500,
+body.light-mode #tac-scanner-mini-hud .text-blue-400,
+body.light-mode #tac-scanner-mini-hud .text-blue-300 {
+    color: #0369a1 !important;
+}
+
+/* Main Feed Status Pill (FEED_01: OFFLINE) */
+body.light-mode #panel-mainview .dash-panel-header .dash-panel-title {
+    background-color: #f1f5f9 !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08) !important;
+}
+
+/* Atmospheric Telemetry Panel Body & Bottom Action Buttons */
+body.light-mode #weather-panel-content {
+    background: #ffffff !important;
+    background-image: none !important;
+    color: #0f172a !important;
+}
+
+body.light-mode #weather-panel-content [class*="from-emerald-950"] {
+    background: #ecfdf5 !important;
+    background-image: none !important;
+    border-color: #6ee7b7 !important;
+}
+
+body.light-mode #weather-panel-content .text-emerald-400\/80 {
+    color: #047857 !important;
+}
+
+body.light-mode #sync-wx-btn,
+body.light-mode #btn-kestrel-bt {
+    background-color: #eff6ff !important;
+    border-color: #93c5fd !important;
+    color: #1d4ed8 !important;
+}
+
+body.light-mode #sync-wx-btn:hover {
+    background-color: #dbeafe !important;
+}
+
+body.light-mode #btn-weather-to-vault {
+    background-color: #ecfdf5 !important;
+    border-color: #6ee7b7 !important;
+    color: #047857 !important;
+}
+
+body.light-mode #btn-weather-to-vault:hover {
+    background-color: #d1fae5 !important;
+}
+
 /* Operators Workstation & Officer Form */
 body.light-mode #ws-top-action-area {
     background-color: #ffffff !important;
@@ -3813,4 +3875,78 @@ body.light-mode #modal-isr-guide button[aria-label="Acknowledge ISR Guide"] {
     font-weight: 900 !important;
     border: 1px solid #34d399 !important;
     box-shadow: 0 0 20px rgba(16, 185, 129, 0.7) !important;
+}
+
+/* Window 7 ISR Top Telemetry Ribbon & Matrix/Top-Screen Buttons in Light Mode */
+body.light-mode #isr-stream-viewport-box > div:first-child {
+    background: #f8fafc !important;
+    border-bottom: 1.5px solid #cbd5e1 !important;
+}
+
+body.light-mode #isr-active-cam-title {
+    color: #0f172a !important;
+    text-shadow: none !important;
+}
+
+body.light-mode #isr-active-telemetry {
+    color: #047857 !important;
+}
+
+body.light-mode #isr-matrix-view-toggle-btn,
+body.light-mode #isr-top-screen-btn:not(.bg-red-600) {
+    background-color: #e0f2fe !important;
+    color: #0c4a6e !important;
+    border: 1.5px solid #0284c7 !important;
+    font-weight: 900 !important;
+}
+
+body.light-mode #isr-matrix-view-toggle-btn:hover,
+body.light-mode #isr-top-screen-btn:not(.bg-red-600):hover {
+    background-color: #bae6fd !important;
+    color: #082f49 !important;
+}
+
+body.light-mode #isr-matrix-view-toggle-btn i,
+body.light-mode #isr-top-screen-btn:not(.bg-red-600) i {
+    color: #0369a1 !important;
+}
+
+body.light-mode #isr-top-screen-btn.bg-red-600,
+body.light-mode #isr-top-screen-btn.bg-red-600 span,
+body.light-mode #isr-top-screen-btn.bg-red-600 i {
+    color: #ffffff !important;
+}
+
+/* Scanner Quick-Entry Programming Panel in Light Mode */
+body.light-mode .bg-slate-950\/80 {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+}
+
+body.light-mode .bg-slate-950\/80 button[onclick*="clearCustomForm"] {
+    color: #475569 !important;
+}
+
+body.light-mode .bg-slate-950\/80 button[onclick*="saveToMemoryBank"] {
+    background-color: #059669 !important;
+    color: #ffffff !important;
+    border: 1px solid #047857 !important;
+}
+
+body.light-mode .bg-slate-950\/80 button[type="submit"] {
+    background-color: #0284c7 !important;
+    color: #ffffff !important;
+    border: 1px solid #0369a1 !important;
+}
+
+body.light-mode .bg-slate-950\/80 button[onclick*="loadTestFeed"] {
+    background-color: #eef2ff !important;
+    border-color: #6366f1 !important;
+    color: #312e81 !important;
+    font-weight: 800 !important;
+}
+
+body.light-mode .bg-slate-950\/80 button[onclick*="loadTestFeed"]:hover {
+    background-color: #e0e7ff !important;
 }

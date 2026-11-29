@@ -1596,17 +1596,17 @@ ${secureUrl}`);
             placeholder.style.display = 'none';
         }
         if (killBtn) {
-            killBtn.classList.remove('hidden');
-            killBtn.style.display = 'flex';
-            killBtn.onclick = window.stopIsrMainViewport;
+            killBtn.classList.add('hidden');
+            killBtn.style.display = '';
+            killBtn.onclick = null;
         }
         if (exitBtn) {
             exitBtn.classList.remove('hidden');
             exitBtn.style.display = 'flex';
         }
         if (floatExit) {
-            floatExit.classList.remove('hidden');
-            floatExit.style.display = 'flex';
+            floatExit.classList.add('hidden');
+            floatExit.style.display = 'none';
         }
 
         const feed = feeds.find(f => f.id === currentActiveFeedId) || feeds[0];
@@ -1622,6 +1622,11 @@ ${secureUrl}`);
     window.stopIsrMainViewport = function() {
         isMirroredToMain = false;
         const mainCanvas = document.getElementById('mainview-isr-canvas');
+        const imgViewer = document.getElementById('surveillance-snapshot-viewer');
+        const cardViewer = document.getElementById('surveillance-card-viewer');
+        const videoEl = document.getElementById('surveillance-stream');
+        const hud = document.getElementById('surveillance-hud');
+        const survFooter = document.getElementById('surveillance-footer');
         const placeholder = document.getElementById('surveillance-placeholder');
         const killBtn = document.getElementById('feed-kill-btn');
         const exitBtn = document.getElementById('isr-topview-exit-btn');
@@ -1632,13 +1637,31 @@ ${secureUrl}`);
             mainCanvas.classList.add('hidden');
             mainCanvas.style.display = 'none';
         }
+        if (imgViewer) {
+            imgViewer.src = '';
+            imgViewer.classList.add('hidden');
+        }
+        if (cardViewer) {
+            cardViewer.innerHTML = '';
+            cardViewer.classList.add('hidden');
+        }
+        if (videoEl) {
+            videoEl.pause();
+            videoEl.srcObject = null;
+            videoEl.src = '';
+            videoEl.controls = false;
+            videoEl.classList.add('hidden');
+        }
+        if (hud) hud.classList.add('hidden');
+        if (survFooter) survFooter.classList.add('hidden');
         if (placeholder) {
             placeholder.classList.remove('hidden');
             placeholder.style.display = '';
         }
         if (killBtn) {
             killBtn.classList.add('hidden');
-            killBtn.style.display = 'none';
+            killBtn.style.display = '';
+            killBtn.onclick = null;
         }
         if (exitBtn) {
             exitBtn.classList.add('hidden');
@@ -2562,6 +2585,7 @@ ${secureUrl}`);
     let customStreamVideo = null;
     let customStreamImg = null;
     let customStreamHls = null;
+    let extVideoMutedByFeedSwitch = false;
 
     function stopCustomStreamConnector() {
         if (customStreamInterval) {
@@ -2604,7 +2628,10 @@ ${secureUrl}`);
 
     function drawExternalFrameToQuadOrSingle(sourceEl, labelText, hudBadge) {
         if (isMatrixGridMode) {
-            if (customStreamVideo) customStreamVideo.muted = true;
+            if (customStreamVideo && !customStreamVideo.muted) {
+                extVideoMutedByFeedSwitch = true;
+                customStreamVideo.muted = true;
+            }
             const qCanvas = document.getElementById('isr-quad-canvas-1');
             const qLiveBadge = document.getElementById('isr-quad-live-1');
             if (qLiveBadge) qLiveBadge.classList.remove('hidden');
@@ -2620,10 +2647,17 @@ ${secureUrl}`);
         }
 
         if (currentActiveFeedId !== 'feed-drone-1') {
-            if (customStreamVideo) customStreamVideo.muted = true;
+            if (customStreamVideo && !customStreamVideo.muted) {
+                extVideoMutedByFeedSwitch = true;
+                customStreamVideo.muted = true;
+            }
             return;
         }
-        if (customStreamVideo) customStreamVideo.muted = false;
+
+        if (extVideoMutedByFeedSwitch && customStreamVideo && customStreamVideo.dataset.pttPrevMuted === undefined) {
+            extVideoMutedByFeedSwitch = false;
+            customStreamVideo.muted = false;
+        }
 
         const canvas = document.getElementById('isr-stream-canvas');
         if (!canvas) return;
@@ -2690,24 +2724,50 @@ ${secureUrl}`);
         window.switchIsrFeed('feed-drone-1');
         if (window.closeByodWizardModal) window.closeByodWizardModal();
 
-        let playUrl = rawUrl;
-        if (/^rtsp:\/\//i.test(rawUrl) && /Android/i.test(navigator.userAgent || '')) {
-            showToast('📡 Launching native Android RTSP player...');
-            const intentUrl = 'intent://play?url=' + encodeURIComponent(rawUrl) + '#Intent;scheme=trc-rtsp;package=tacticleRangeCardv.io;end';
+        function launchAndroidNativePlayer(targetUrl) {
+            showToast('📡 Launching native Android stream player...');
+            const intentUrl = 'intent://play?url=' + encodeURIComponent(targetUrl) + '#Intent;scheme=trc-rtsp;package=tacticleRangeCardv.io;end';
             const link = document.createElement('a');
             link.href = intentUrl;
             link.style.display = 'none';
             document.body.appendChild(link);
             link.click();
             setTimeout(() => { try { link.remove(); } catch(e) {} }, 500);
-            return;
-        }
-        if (/^rtsp:\/\//i.test(rawUrl) || /^rtmp:\/\//i.test(rawUrl)) {
-            showToast('ℹ️ Browsers cannot decode raw RTSP directly—checking local MediaMTX HLS bridge (localhost:8888)...');
-            playUrl = 'http://localhost:8888/live/index.m3u8';
         }
 
-        const isHls = /\.m3u8(\?|$)/i.test(playUrl);
+        let playUrl = rawUrl;
+        if (/^rtsp:\/\//i.test(rawUrl) || /^rtmp:\/\//i.test(rawUrl)) {
+            let bridged = false;
+            try {
+                showToast('🔄 Bridging RTSP/RTMP via local FFmpeg server...');
+                const bridgeRes = await fetch('/api/rtsp_bridge?url=' + encodeURIComponent(rawUrl));
+                if (bridgeRes.ok) {
+                    const bridgeData = await bridgeRes.json();
+                    if (bridgeData && bridgeData.ok && bridgeData.hlsUrl) {
+                        playUrl = bridgeData.hlsUrl;
+                        bridged = true;
+                    }
+                } else if (bridgeRes.status === 502) {
+                    const errData = await bridgeRes.json().catch(() => ({}));
+                    showToast('⚠️ RTSP bridge failed: ' + (errData.error ? errData.error.trim().split(/\r?\n/).pop().slice(0, 80) : 'stream unreachable'));
+                    return;
+                }
+            } catch (e) {}
+
+            if (!bridged) {
+                if (/^rtsp:\/\//i.test(rawUrl) && /Android/i.test(navigator.userAgent || '')) {
+                    launchAndroidNativePlayer(rawUrl);
+                    return;
+                }
+                showToast('ℹ️ Browsers cannot decode raw RTSP directly—checking local MediaMTX HLS bridge (localhost:8888)...');
+                playUrl = 'http://localhost:8888/live/index.m3u8';
+            }
+        } else if (/^http:\/\//i.test(rawUrl) && window.location.protocol === 'https:') {
+            showToast('⚠️ Plain http:// streams are blocked on HTTPS pages — use https:// or rtsp://.');
+            return;
+        }
+
+        const isHls = /\.m3u8(\?|#|$)/i.test(playUrl);
         const isVideoFile = /\.(mp4|webm|ogg|mov)(\?|$)/i.test(playUrl);
         const isLikelyMjpeg = !isHls && !isVideoFile && /(\/video(\?|$)|mjpg|mjpeg|shot\.jpg|videofeed)/i.test(playUrl);
         if (isLikelyMjpeg) {
@@ -2736,27 +2796,38 @@ ${secureUrl}`);
         video.setAttribute('webkit-playsinline', '');
         video.autoplay = true;
         video.preload = 'auto';
-        video.style.cssText = 'position:fixed;top:0;left:0;width:2px;height:2px;opacity:0.01;pointer-events:none;z-index:-1;';
+        video.style.cssText = 'position:fixed;top:0;left:0;width:16px;height:16px;opacity:0.01;pointer-events:none;z-index:-1;';
         document.body.appendChild(video);
         customStreamVideo = video;
 
         const onReady = () => {
+            video.muted = false;
             video.play().catch(() => {
                 video.muted = true;
                 video.play().catch(() => {});
+                const unmuteOnce = () => {
+                    if (customStreamVideo === video) video.muted = false;
+                };
+                document.addEventListener('click', unmuteOnce, { once: true });
+                document.addEventListener('touchstart', unmuteOnce, { once: true });
             });
             showToast('🟢 CONNECTED EXTERNAL STREAM TO AIR-1 DRONE');
             startVideoCanvasLoop(video, isHls ? 'HLS DRONE FEED' : 'EXT STREAM');
         };
 
         video.addEventListener('error', () => {
+            if (customStreamVideo !== video) return;
+            const errCode = video.error ? video.error.code : 'unknown';
+            const errMsg = video.error && video.error.message ? ` (${video.error.message})` : '';
+            const hlsSup = !!(window.Hls && window.Hls.isSupported());
+            console.error('[ISR EXT VIDEO ERROR]', errCode, errMsg, playUrl, { isHls, hlsSup });
             if (/^rtsp:\/\//i.test(rawUrl) || /^rtmp:\/\//i.test(rawUrl)) {
                 showToast('⚠️ No MediaMTX bridge detected on localhost:8888 for RTSP. Use HLS (.m3u8) or run MediaMTX.');
             } else {
-                showToast('⚠️ Could not load stream URL (check CORS or format).');
+                showToast(`⚠️ Stream error (code ${errCode}${errMsg}) [hls=${isHls}, sup=${hlsSup}] [${playUrl.slice(0, 55)}]`);
             }
             stopCustomStreamConnector();
-        });
+        }, { once: true });
 
         if (isHls) {
             const loaded = await loadHlsScript();
@@ -2768,7 +2839,12 @@ ${secureUrl}`);
         }
 
         if (isHls && window.Hls && window.Hls.isSupported()) {
-            const hls = new window.Hls();
+            const hls = new window.Hls({
+                manifestLoadingTimeOut: 20000,
+                manifestLoadingMaxRetry: 3,
+                levelLoadingTimeOut: 20000,
+                fragLoadingTimeOut: 20000
+            });
             customStreamHls = hls;
             let mediaRecovered = false;
             hls.loadSource(playUrl);
@@ -2782,7 +2858,8 @@ ${secureUrl}`);
                         return;
                     }
                     console.error('[ISR HLS FATAL]', data.type, data.details, data);
-                    showToast(`⚠️ HLS stream failed (${data.details || 'check URL'}).`);
+                    const httpCode = (data.response && data.response.code !== undefined) ? ` HTTP ${data.response.code}` : '';
+                    showToast(`⚠️ HLS stream failed (${data.details || 'check URL'}${httpCode}) [${playUrl.slice(0, 48)}].`);
                     stopCustomStreamConnector();
                 }
             });
