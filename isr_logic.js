@@ -2727,32 +2727,39 @@ ${secureUrl}`);
         function launchAndroidNativePlayer(targetUrl) {
             showToast('📡 Launching native Android stream player...');
             const intentUrl = 'intent://play?url=' + encodeURIComponent(targetUrl) + '#Intent;scheme=trc-rtsp;package=tacticleRangeCardv.io;end';
-            const link = document.createElement('a');
-            link.href = intentUrl;
-            link.style.display = 'none';
-            document.body.appendChild(link);
-            link.click();
-            setTimeout(() => { try { link.remove(); } catch(e) {} }, 500);
+            window.location.href = intentUrl;
         }
+
+        const isLocalBridgeHost = (
+            window.location.hostname === 'localhost' ||
+            window.location.hostname === '127.0.0.1' ||
+            /^192\.168\.|^10\.|^172\./.test(window.location.hostname)
+        );
 
         let playUrl = rawUrl;
         if (/^rtsp:\/\//i.test(rawUrl) || /^rtmp:\/\//i.test(rawUrl)) {
+            if (/^rtsp:\/\//i.test(rawUrl) && /Android/i.test(navigator.userAgent || '') && !isLocalBridgeHost) {
+                launchAndroidNativePlayer(rawUrl);
+                return;
+            }
             let bridged = false;
-            try {
-                showToast('🔄 Bridging RTSP/RTMP via local FFmpeg server...');
-                const bridgeRes = await fetch('/api/rtsp_bridge?url=' + encodeURIComponent(rawUrl));
-                if (bridgeRes.ok) {
-                    const bridgeData = await bridgeRes.json();
-                    if (bridgeData && bridgeData.ok && bridgeData.hlsUrl) {
-                        playUrl = bridgeData.hlsUrl;
-                        bridged = true;
+            if (isLocalBridgeHost) {
+                try {
+                    showToast('🔄 Bridging RTSP/RTMP via local FFmpeg server...');
+                    const bridgeRes = await fetch('/api/rtsp_bridge?url=' + encodeURIComponent(rawUrl));
+                    if (bridgeRes.ok) {
+                        const bridgeData = await bridgeRes.json();
+                        if (bridgeData && bridgeData.ok && bridgeData.hlsUrl) {
+                            playUrl = bridgeData.hlsUrl;
+                            bridged = true;
+                        }
+                    } else if (bridgeRes.status === 502) {
+                        const errData = await bridgeRes.json().catch(() => ({}));
+                        showToast('⚠️ RTSP bridge failed: ' + (errData.error ? errData.error.trim().split(/\r?\n/).pop().slice(0, 80) : 'stream unreachable'));
+                        return;
                     }
-                } else if (bridgeRes.status === 502) {
-                    const errData = await bridgeRes.json().catch(() => ({}));
-                    showToast('⚠️ RTSP bridge failed: ' + (errData.error ? errData.error.trim().split(/\r?\n/).pop().slice(0, 80) : 'stream unreachable'));
-                    return;
-                }
-            } catch (e) {}
+                } catch (e) {}
+            }
 
             if (!bridged) {
                 if (/^rtsp:\/\//i.test(rawUrl) && /Android/i.test(navigator.userAgent || '')) {

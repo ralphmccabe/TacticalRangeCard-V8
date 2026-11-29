@@ -1,4 +1,20 @@
 ============================================================
+v8.77.9.0 - CAMERA VIEWER EXIT FIXES, GEO MATRIX STAY-IN-PLACE, PTT OVERRIDE & STREAM AUDIO/HLS IMPROVEMENTS
+* Camera Viewer & Intel Review Exit Fixes:
+  - Fixed #feed-kill-btn (CLOSE REVIEW) disappearing after inline display:none resets, and removed overlapping exit buttons during ISR mirroring.
+  - Restored standby buttons (SCOPE CAM / VIDEO RECORDER / SQUAD ISR) reliably across snapshot, card, video, and ISR exits.
+* Geo Matrix (#3) Mini-Map Pan & Zoom:
+  - Bypassed auto-maximize when panning, zooming, or interacting inside #geo-matrix-content so the mini-map stays on the dashboard until the header or maximize icon is tapped.
+* Tac-Comms (#5) 2-Way PTT Override:
+  - Added trcSetPttMediaOverride for both TX and incoming RX (ActiveSpeakersChanged) so 2-way radio automatically mutes scanner and video streams during transmission and restores them on release.
+* External Stream & Native Android RTSP Improvements:
+  - Restored stream audio startup and feed-switch audio recovery; increased HLS manifest/level/frag timeouts (20s / 3 retries).
+  - Synchronous Android trc-rtsp:// intent launch on hosted builds so Chrome Custom Tabs / TWA preserves the user tap gesture; upgraded RtspPlayerActivity (v6 APK) with TCP-to-UDP fallback and HLS support.
+* Light Mode & Privacy Policy:
+  - Improved light-mode contrast on Window #7 top telemetry bar and Scanner Quick-Entry Programming panel.
+  - Added Section 5 (User-Provided External Stream URLs) to PrivacyPolicy.html.
+
+============================================================
 v8.77.5.6 - CHROMEBOOK POINT SCOUT AUTO-DETECTION, SQUAD ROLE COLLISION PREVENTION & DIRECT URL DEEP-LINKS
 * Chromebook & Multi-Device Scout Auto-Detection:
   - Eliminated Role Collision: ChromeOS and desktop laptops are no longer falsely defaulted to Base C2 when PC Command is already transmitting.
