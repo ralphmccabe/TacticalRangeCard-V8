@@ -2139,9 +2139,9 @@ body.light-mode .ws-active-card-form button[onclick*="renderWorkstationMenu"],
 body.light-mode #casefile-form-wrapper button[onclick*="renderWorkstationMenu"],
 body.light-mode #officer-form-wrapper button[onclick*="renderWorkstationMenu"],
 body.light-mode #ws-top-action-area button[onclick*="renderWorkstationMenu"] {
-    color: #0284c7 !important;
-    border-color: #38bdf8 !important;
-    background-color: #f0f9ff !important;
+    color: var(--accent-color, #0284c7) !important;
+    border-color: var(--accent-color, #38bdf8) !important;
+    background-color: #f8fafc !important;
     font-weight: 900 !important;
 }
 

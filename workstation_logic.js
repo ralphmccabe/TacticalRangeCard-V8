@@ -333,7 +333,7 @@ window.openWorkstationForm = function(type, rawCardData = null) {
     let headerIcon, headerColor, headerTitle;
     let formFields = '';
 
-    const id = cardData ? cardData.id : Date.now();
+    const id = (cardData && cardData.id && String(cardData.id) !== 'undefined') ? cardData.id : Date.now();
     const existingImage = cardData?.data?.attachedPhoto || cardData?.data?.mainAttachedImage || cardData?.casefileData?.mainAttachedImage || '';
 
     if (type === 'medevac') {
@@ -476,9 +476,42 @@ window.openWorkstationForm = function(type, rawCardData = null) {
     } else if (type === 'roster') {
         headerIcon = 'users'; headerColor = 'text-blue-500'; headerTitle = 'SQUAD ACCOUNTABILITY ROSTER';
         formFields = `
-            <div class="grid grid-cols-1 gap-4">
-                <div><label class="text-[10px] text-gray-400">Squad / Element Name</label><input type="text" id="ws-squad" value="${cardData?.data?.squad || ''}" class="w-full bg-black border border-gray-700 text-white text-xs p-2 rounded"></div>
-                <div><label class="text-[10px] text-gray-400">Personnel Status (Present, Missing, WIA)</label><textarea id="ws-personnel" class="w-full bg-black border border-gray-700 text-white text-xs p-2 rounded h-24 placeholder-gray-500" placeholder="Alpha 1: Green&#10;Bravo 2: Green">${cardData?.data?.personnel || ''}</textarea></div>
+            <div class="space-y-4">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Squad / Element Name</label>
+                        <input type="text" id="ws-squad" value="${cardData?.data?.squad || ''}" placeholder="e.g. ALPHA SQUAD / RECON TEAM 1" class="w-full bg-black border border-gray-700 text-white text-xs p-2 rounded mt-1">
+                    </div>
+                    <div>
+                        <label class="text-[10px] text-gray-400 font-bold uppercase tracking-wider">Personnel Status Summary (Present, Missing, WIA)</label>
+                        <textarea id="ws-personnel" class="w-full bg-black border border-gray-700 text-white text-xs p-2 rounded h-16 placeholder-gray-500 mt-1" placeholder="Alpha 1: Green (4/4 Present)&#10;Bravo 2: Green">${cardData?.data?.personnel || ''}</textarea>
+                    </div>
+                </div>
+                <div class="border-t border-gray-800 pt-3">
+                    <div class="flex items-center justify-between mb-2.5 flex-wrap gap-2">
+                        <div>
+                            <span class="text-[11px] font-black uppercase tracking-widest text-blue-400 flex items-center gap-1.5">
+                                <i data-lucide="user-check" class="w-4 h-4"></i> Team Member Profiles & Loadouts
+                            </span>
+                            <p class="text-[10px] text-gray-400">Identifier, role, equipment & capabilities for dispatch, Intel Vault & chat.</p>
+                        </div>
+                        <button type="button" onclick="window.addRosterMemberRow()" class="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black uppercase tracking-wider px-3 py-1.5 rounded flex items-center gap-1 cursor-pointer shadow">
+                            <i data-lucide="user-plus" class="w-3.5 h-3.5"></i> + ADD PLAYER
+                        </button>
+                    </div>
+                    <div id="ws-roster-members-list" class="space-y-3"></div>
+                </div>
+                <details class="bg-slate-900/60 border border-blue-500/30 rounded-lg p-3">
+                    <summary class="flex items-center justify-between cursor-pointer list-none">
+                        <span class="text-[10px] font-black uppercase tracking-widest text-blue-400 flex items-center gap-1.5">
+                            <i data-lucide="library" class="w-3.5 h-3.5"></i> Saved Squad Rosters
+                        </span>
+                        <span id="ws-roster-lib-count" class="text-[9px] font-mono text-slate-400">0 SAVED</span>
+                    </summary>
+                    <div id="ws-roster-library-panel" class="space-y-2.5 mt-3 max-h-64 overflow-y-auto custom-scrollbar pr-1">
+                        <div class="text-[10px] text-slate-500 font-mono py-4 text-center">Loading saved rosters...</div>
+                    </div>
+                </details>
             </div>`;
     } else if (type === 'bragboard') {
         headerIcon = 'camera'; headerColor = 'text-purple-500'; headerTitle = 'MEDIA / BRAG BOARD';
@@ -510,7 +543,7 @@ window.openWorkstationForm = function(type, rawCardData = null) {
     }
 
     container.innerHTML = `
-        <div id="${type === 'casefile' ? 'casefile-form-wrapper' : 'ws-form-' + type}" class="ws-active-card-form h-full flex flex-col w-full max-w-4xl mx-auto relative overflow-hidden">
+        <div id="${type === 'casefile' ? 'casefile-form-wrapper' : 'ws-form-' + type}" class="ws-active-card-form h-full flex flex-col w-full ${type === 'roster' ? 'max-w-6xl' : 'max-w-4xl'} mx-auto relative overflow-hidden">
             <div class="flex items-center justify-between mb-3 pb-2 border-b border-gray-800 shrink-0 flex-wrap gap-1 bg-slate-950/95 sticky top-0 z-30 pt-1">
                 <button type="button" onclick="window.renderWorkstationMenu(true)" style="color: var(--accent-color, #38bdf8);" class="hover:brightness-150 flex items-center gap-1 text-[10px] uppercase font-bold transition-all cursor-pointer">
                     <i data-lucide="chevron-left" class="w-4 h-4"></i> BACK
@@ -601,7 +634,7 @@ window.openWorkstationForm = function(type, rawCardData = null) {
 
     if (window.lucide) window.lucide.createIcons();
 
-    // Attach image upload listener
+    // Attach image upload listener (auto-compresses large mobile camera photos)
     const fileInput = document.getElementById('ws-image-upload');
     if (fileInput) {
         fileInput.addEventListener('change', (e) => {
@@ -609,9 +642,24 @@ window.openWorkstationForm = function(type, rawCardData = null) {
             if (file) {
                 const reader = new FileReader();
                 reader.onload = (ev) => {
-                    document.getElementById('ws-image-data').value = ev.target.result;
-                    document.getElementById('ws-image-preview').src = ev.target.result;
-                    document.getElementById('ws-image-preview-container').classList.remove('hidden');
+                    const img = new Image();
+                    img.onload = () => {
+                        const maxDim = 900;
+                        let w = img.width, h = img.height;
+                        if (w > maxDim || h > maxDim) {
+                            const ratio = Math.min(maxDim / w, maxDim / h);
+                            w = Math.round(w * ratio);
+                            h = Math.round(h * ratio);
+                        }
+                        const c = document.createElement('canvas');
+                        c.width = w; c.height = h;
+                        c.getContext('2d').drawImage(img, 0, 0, w, h);
+                        const compressed = c.toDataURL('image/jpeg', 0.82);
+                        document.getElementById('ws-image-data').value = compressed;
+                        document.getElementById('ws-image-preview').src = compressed;
+                        document.getElementById('ws-image-preview-container').classList.remove('hidden');
+                    };
+                    img.src = ev.target.result;
                 };
                 reader.readAsDataURL(file);
             }
@@ -655,10 +703,223 @@ window.openWorkstationForm = function(type, rawCardData = null) {
             caseWrapper.addEventListener('change', saveDraft);
         }
     }
+    if (type === 'roster') {
+        const savedMembers = Array.isArray(cardData?.data?.members) ? cardData.data.members : [];
+        if (savedMembers.length > 0) {
+            savedMembers.forEach(m => window.addRosterMemberRow(m));
+        } else {
+            window.addRosterMemberRow({});
+        }
+        window.renderRosterLibraryPanel();
+    }
     } catch(err) {
         console.error('[TRC-WS] Error inside openWorkstationForm:', err);
         if (window.showToast) window.showToast('Error opening form: ' + err.message);
     }
+};
+
+window.addRosterMemberRow = function(member = {}) {
+    const list = document.getElementById('ws-roster-members-list');
+    if (!list) return;
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const photo = (member.photo && typeof member.photo === 'string' && member.photo.startsWith('data:image')) ? member.photo : '';
+    const status = member.status || 'GREEN';
+    const uid = 'rm-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 6);
+
+    const card = document.createElement('div');
+    card.className = 'ws-roster-member-card bg-slate-900/80 border border-blue-500/30 rounded-lg p-3 relative';
+    card.innerHTML = `
+        <button type="button" onclick="this.closest('.ws-roster-member-card').remove()" class="absolute top-2 right-2 text-red-400 hover:text-red-300 bg-red-950/60 border border-red-800/60 rounded px-1.5 py-0.5 text-[9px] font-bold uppercase cursor-pointer" title="Remove Player">✕</button>
+        <div class="flex flex-col sm:flex-row gap-3 items-start">
+            <div class="flex sm:flex-col items-center gap-2 shrink-0">
+                <label class="relative w-16 h-16 rounded-lg bg-black border border-blue-500/40 overflow-hidden flex items-center justify-center cursor-pointer hover:border-blue-400 transition-colors" title="Tap to add player photo">
+                    <img id="${uid}-img" src="${photo}" class="${photo ? '' : 'hidden'} w-full h-full object-cover">
+                    <div id="${uid}-placeholder" class="${photo ? 'hidden' : 'flex'} flex-col items-center justify-center text-blue-400/70">
+                        <i data-lucide="user" class="w-6 h-6"></i>
+                        <span class="text-[8px] font-bold uppercase mt-0.5">PHOTO</span>
+                    </div>
+                    <input type="file" accept="image/*" class="hidden" onchange="window.handleRosterPhotoUpload(this, '${uid}')">
+                </label>
+                <button type="button" id="${uid}-clear" onclick="window.clearRosterPhoto('${uid}')" class="${photo ? '' : 'hidden'} text-[9px] text-red-400 hover:text-red-300 uppercase font-bold cursor-pointer">Clear</button>
+                <input type="hidden" class="ws-rm-photo" id="${uid}-data" value="${esc(photo)}">
+            </div>
+            <div class="flex-1 w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 pr-4 sm:pr-6">
+                <div>
+                    <label class="text-[9px] text-blue-300 font-bold uppercase tracking-wider">Callsign / Name</label>
+                    <input type="text" class="ws-rm-name w-full bg-black border border-gray-700 text-white text-xs p-1.5 rounded mt-0.5" value="${esc(member.name)}" placeholder="e.g. Alpha 1 / Sgt. Miller">
+                </div>
+                <div>
+                    <label class="text-[9px] text-blue-300 font-bold uppercase tracking-wider">Squad Role</label>
+                    <input type="text" class="ws-rm-role w-full bg-black border border-gray-700 text-white text-xs p-1.5 rounded mt-0.5" value="${esc(member.role)}" placeholder="e.g. Alpha - Team Lead">
+                </div>
+                <div>
+                    <label class="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Status</label>
+                    <select class="ws-rm-status w-full bg-black border border-gray-700 text-white text-xs p-1.5 rounded mt-0.5">
+                        <option value="GREEN" ${status === 'GREEN' ? 'selected' : ''}>GREEN (READY)</option>
+                        <option value="AMBER" ${status === 'AMBER' ? 'selected' : ''}>AMBER (LIMITED)</option>
+                        <option value="RED" ${status === 'RED' ? 'selected' : ''}>RED (HOLD)</option>
+                        <option value="WIA" ${status === 'WIA' ? 'selected' : ''}>WIA (INJURED)</option>
+                        <option value="MIA" ${status === 'MIA' ? 'selected' : ''}>MIA (MISSING)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Comms / Radio Channel</label>
+                    <input type="text" class="ws-rm-comms w-full bg-black border border-gray-700 text-white text-xs p-1.5 rounded mt-0.5" value="${esc(member.comms)}" placeholder="e.g. Ch-1 Alpha / 155.160">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Equipment & Belongings</label>
+                    <input type="text" class="ws-rm-equip w-full bg-black border border-gray-700 text-white text-xs p-1.5 rounded mt-0.5" value="${esc(member.equip)}" placeholder="e.g. Tikka .308, PVS-14 NVG, IFAK, Drone, Baofeng UV-5R">
+                </div>
+                <div class="sm:col-span-2">
+                    <label class="text-[9px] text-gray-400 font-bold uppercase tracking-wider">Capabilities / Med / Dispatcher Notes</label>
+                    <input type="text" class="ws-rm-notes w-full bg-black border border-gray-700 text-white text-xs p-1.5 rounded mt-0.5" value="${esc(member.notes)}" placeholder="e.g. EMT-B, O-Pos, Thermal Spotter, Breacher, K9 Handler">
+                </div>
+            </div>
+        </div>
+    `;
+    list.appendChild(card);
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.handleRosterPhotoUpload = function(input, uid) {
+    const file = input?.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev) {
+        const img = new Image();
+        img.onload = function() {
+            const size = 160;
+            const c = document.createElement('canvas');
+            c.width = size;
+            c.height = size;
+            const cx = c.getContext('2d');
+            const minSide = Math.min(img.width, img.height);
+            const sx = (img.width - minSide) / 2;
+            const sy = (img.height - minSide) / 2;
+            cx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+            const dataUrl = c.toDataURL('image/jpeg', 0.82);
+            const dataEl = document.getElementById(uid + '-data');
+            const imgEl = document.getElementById(uid + '-img');
+            const phEl = document.getElementById(uid + '-placeholder');
+            const clrEl = document.getElementById(uid + '-clear');
+            if (dataEl) dataEl.value = dataUrl;
+            if (imgEl) { imgEl.src = dataUrl; imgEl.classList.remove('hidden'); }
+            if (phEl) phEl.classList.add('hidden');
+            if (clrEl) clrEl.classList.remove('hidden');
+        };
+        img.src = ev.target.result;
+    };
+    reader.readAsDataURL(file);
+};
+
+window.clearRosterPhoto = function(uid) {
+    const dataEl = document.getElementById(uid + '-data');
+    const imgEl = document.getElementById(uid + '-img');
+    const phEl = document.getElementById(uid + '-placeholder');
+    const clrEl = document.getElementById(uid + '-clear');
+    if (dataEl) dataEl.value = '';
+    if (imgEl) { imgEl.src = ''; imgEl.classList.add('hidden'); }
+    if (phEl) phEl.classList.remove('hidden');
+    if (clrEl) clrEl.classList.add('hidden');
+};
+
+window.renderRosterLibraryPanel = async function() {
+    const panel = document.getElementById('ws-roster-library-panel');
+    const countEl = document.getElementById('ws-roster-lib-count');
+    if (!panel) return;
+
+    let items = [];
+    if (window.TRC_IDB) {
+        try {
+            const all = await window.TRC_IDB.getAll('workstationLibrary');
+            items = Object.values(all || {}).filter(c => c && c.type === 'roster');
+        } catch (e) {}
+    }
+    items.sort((a, b) => new Date(b.timestamp || 0) - new Date(a.timestamp || 0));
+    if (countEl) countEl.textContent = `${items.length} SAVED`;
+
+    if (items.length === 0) {
+        panel.innerHTML = `<div class="text-[10px] text-slate-500 font-mono py-6 text-center border border-dashed border-slate-800 rounded">No saved Squad Rosters yet.<br>Fill out the form and click SAVE CARD.</div>`;
+        return;
+    }
+
+    const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    panel.innerHTML = items.map(card => {
+        const members = Array.isArray(card.data?.members) ? card.data.members : [];
+        const chips = members.slice(0, 4).map(m =>
+            `<span class="inline-block bg-blue-950/70 border border-blue-500/30 text-blue-200 text-[9px] px-1.5 py-0.5 rounded font-mono">${esc(m.name || 'Player')}${m.role ? ' · ' + esc(m.role) : ''}</span>`
+        ).join(' ');
+        const dateStr = card.timestamp ? new Date(card.timestamp).toLocaleString() : '';
+        return `
+            <div class="bg-black/80 border border-blue-500/30 rounded-lg p-2.5 space-y-2 hover:border-blue-400/60 transition-colors">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <div class="text-xs font-black text-white uppercase truncate">${esc(card.data?.squad || card.title || 'UNTITLED SQUAD')}</div>
+                        <div class="text-[9px] font-mono text-slate-400">${members.length} PLAYER${members.length === 1 ? '' : 'S'} · ${esc(dateStr)}</div>
+                    </div>
+                    <button type="button" onclick="window.deleteRosterLibraryCard('${card.id}')" class="text-slate-500 hover:text-red-400 p-1 cursor-pointer" title="Delete Roster"><i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button>
+                </div>
+                ${chips ? `<div class="flex flex-wrap gap-1">${chips}</div>` : ''}
+                <div class="pt-1">
+                    <button type="button" onclick="window.loadWorkstationCard('${card.id}')" class="w-full bg-blue-900/70 hover:bg-blue-700 border border-blue-500/40 text-blue-200 text-[9px] font-black uppercase py-1.5 rounded flex items-center justify-center gap-1 cursor-pointer">
+                        <i data-lucide="edit-3" class="w-3 h-3"></i> EDIT
+                    </button>
+                </div>
+            </div>`;
+    }).join('');
+    if (window.lucide) window.lucide.createIcons();
+};
+
+window.copyRosterLibraryCard = async function(id) {
+    if (!window.TRC_IDB) return;
+    const intId = parseInt(id);
+    const card = (!isNaN(intId) ? await window.TRC_IDB.get('workstationLibrary', intId) : null) || await window.TRC_IDB.get('workstationLibrary', id.toString());
+    if (!card) return;
+    const d = card.data || {};
+    const members = Array.isArray(d.members) ? d.members : [];
+    const lines = [
+        `=== ${card.title || 'SQUAD ROSTER'} ===`,
+        d.personnel ? `Status: ${d.personnel}` : '',
+        members.length ? '\n--- TEAM MEMBERS ---' : ''
+    ].filter(Boolean);
+    members.forEach((m, i) => {
+        lines.push(`${i + 1}. ${m.name || 'Player'} [${m.status || 'GREEN'}]${m.role ? ' — ' + m.role : ''}`);
+        if (m.comms) lines.push(`   Comms: ${m.comms}`);
+        if (m.equip) lines.push(`   Equip: ${m.equip}`);
+        if (m.notes) lines.push(`   Notes: ${m.notes}`);
+    });
+    try {
+        await navigator.clipboard.writeText(lines.join('\n'));
+        if (window.showToast) window.showToast('📋 Squad Roster copied to clipboard!');
+        else alert('Squad Roster copied to clipboard!');
+    } catch (e) {
+        alert('Copy failed: ' + e.message);
+    }
+};
+
+window.sendRosterCardToChat = async function(id) {
+    if (typeof window.sendVaultItemToChat === 'function') {
+        await window.sendVaultItemToChat(id.toString());
+        window.pushTacLog?.('SQUAD ROSTER transmitted to Mission Chat.', 'INTEL');
+        if (window.showToast) window.showToast('📡 Squad Roster sent to Mission Chat!');
+    } else {
+        alert('Connect to Tac-Comms (#5) first to send cards to Mission Chat.');
+    }
+};
+
+window.deleteRosterLibraryCard = async function(id) {
+    if (!confirm('Delete this Squad Roster?')) return;
+    if (window.TRC_IDB) {
+        const intId = parseInt(id);
+        if (!isNaN(intId)) await window.TRC_IDB.delete('workstationLibrary', intId).catch(() => {});
+        await window.TRC_IDB.delete('workstationLibrary', id.toString()).catch(() => {});
+        await window.TRC_IDB.delete('intelVault', id.toString()).catch(() => {});
+    }
+    if (typeof vaultCache !== 'undefined' && Array.isArray(vaultCache)) {
+        vaultCache = vaultCache.filter(v => v && v.id?.toString() !== id.toString());
+        if (typeof refreshVaultGrid === 'function') refreshVaultGrid();
+    }
+    window.renderRosterLibraryPanel();
 };
 
 window.renderCasefileExhibitsSelector = async function(preselectedIds = null) {
@@ -936,7 +1197,10 @@ window.generateWorkstationCompositeCard = async function(type, title, data, atta
         try {
             const canvas = document.createElement('canvas');
             canvas.width = 1200;
-            canvas.height = 700;
+            const rosterMembers = (type === 'roster' && Array.isArray(data?.members)) ? data.members : [];
+            canvas.height = (type === 'roster' && rosterMembers.length > 0)
+                ? Math.max(700, 260 + rosterMembers.length * 132)
+                : 700;
             const ctx = canvas.getContext('2d', { willReadFrequently: true });
 
             let accentColor = '#3b82f6';
@@ -1031,7 +1295,84 @@ window.generateWorkstationCompositeCard = async function(type, title, data, atta
                 drawField('Resupply Needed', data.resupply);
             } else if (type === 'roster') {
                 drawField('Squad / Element Name', data.squad);
-                drawField('Personnel Status', data.personnel);
+                drawField('Personnel Status Summary', data.personnel);
+                if (rosterMembers.length > 0) {
+                    ctx.fillStyle = '#38bdf8';
+                    ctx.font = 'bold 13px monospace';
+                    ctx.fillText(`TEAM MEMBER PROFILES (${rosterMembers.length})`, 20, y);
+                    y += 14;
+
+                    const memberPhotos = await Promise.all(rosterMembers.map(m => new Promise(res => {
+                        if (!m.photo || !m.photo.startsWith('data:image')) { res(null); return; }
+                        const img = new Image();
+                        img.onload = () => res(img);
+                        img.onerror = () => res(null);
+                        img.src = m.photo;
+                    })));
+
+                    const cardW = hasPhoto ? 740 : canvas.width - 40;
+                    rosterMembers.forEach((m, idx) => {
+                        const cardH = 114;
+                        ctx.fillStyle = '#0f172a';
+                        ctx.fillRect(20, y, cardW, cardH);
+                        ctx.strokeStyle = '#1e3a8a';
+                        ctx.lineWidth = 2;
+                        ctx.strokeRect(20, y, cardW, cardH);
+
+                        const avatarSize = 86;
+                        const ax = 34;
+                        const ay = y + 14;
+                        const photoImg = memberPhotos[idx];
+                        if (photoImg) {
+                            ctx.drawImage(photoImg, ax, ay, avatarSize, avatarSize);
+                            ctx.strokeStyle = '#3b82f6';
+                            ctx.lineWidth = 2;
+                            ctx.strokeRect(ax, ay, avatarSize, avatarSize);
+                        } else {
+                            ctx.fillStyle = '#020617';
+                            ctx.fillRect(ax, ay, avatarSize, avatarSize);
+                            ctx.strokeStyle = '#334155';
+                            ctx.lineWidth = 2;
+                            ctx.strokeRect(ax, ay, avatarSize, avatarSize);
+                            const initials = (m.name || 'P' + (idx + 1)).trim().slice(0, 2).toUpperCase();
+                            ctx.fillStyle = '#60a5fa';
+                            ctx.font = 'bold 26px monospace';
+                            ctx.fillText(initials, ax + 24, ay + 52);
+                        }
+
+                        const tx = ax + avatarSize + 18;
+                        const maxChars = hasPhoto ? 56 : 96;
+                        const statusColor = (m.status === 'GREEN') ? '#10b981' : (m.status === 'AMBER') ? '#f59e0b' : '#ef4444';
+
+                        // Top line: Callsign/Name + Role + Status
+                        ctx.fillStyle = '#ffffff';
+                        ctx.font = 'bold 17px sans-serif';
+                        const nameTxt = (m.name || `PLAYER ${idx + 1}`).toUpperCase();
+                        const roleTxt = m.role ? `  |  ${m.role.toUpperCase()}` : '';
+                        ctx.fillText((nameTxt + roleTxt).slice(0, maxChars - 12), tx, y + 30);
+
+                        ctx.fillStyle = statusColor;
+                        ctx.font = 'bold 12px monospace';
+                        ctx.fillText(`[${m.status || 'GREEN'}]`, 20 + cardW - 95, y + 29);
+
+                        // Comms
+                        ctx.fillStyle = '#38bdf8';
+                        ctx.font = 'bold 12px monospace';
+                        ctx.fillText(`COMMS: ${(m.comms || 'N/A').slice(0, maxChars)}`, tx, y + 52);
+
+                        // Equipment / Belongings
+                        ctx.fillStyle = '#e2e8f0';
+                        ctx.font = '13px sans-serif';
+                        ctx.fillText(`EQUIP: ${(m.equip || 'N/A').slice(0, maxChars)}`, tx, y + 74);
+
+                        // Capabilities / Notes
+                        ctx.fillStyle = '#94a3b8';
+                        ctx.font = '12px sans-serif';
+                        ctx.fillText(`NOTES: ${(m.notes || 'N/A').slice(0, maxChars)}`, tx, y + 96);
+
+                        y += cardH + 14;
+                    });
+                }
             } else if (type === 'bragboard') {
                 drawField('Event / Achievement', data.event);
                 drawField('Trophy Summary', data.summary);
@@ -1309,9 +1650,25 @@ window.saveWorkstationCard = async function(type, id) {
         };
         title = "LOGISTICS: " + new Date().toLocaleDateString();
     } else if (type === 'roster') {
+        const members = [];
+        document.querySelectorAll('#ws-roster-members-list .ws-roster-member-card').forEach(cardEl => {
+            const m = {
+                name: cardEl.querySelector('.ws-rm-name')?.value?.trim() || '',
+                role: cardEl.querySelector('.ws-rm-role')?.value?.trim() || '',
+                status: cardEl.querySelector('.ws-rm-status')?.value || 'GREEN',
+                comms: cardEl.querySelector('.ws-rm-comms')?.value?.trim() || '',
+                equip: cardEl.querySelector('.ws-rm-equip')?.value?.trim() || '',
+                notes: cardEl.querySelector('.ws-rm-notes')?.value?.trim() || '',
+                photo: cardEl.querySelector('.ws-rm-photo')?.value || ''
+            };
+            if (m.name || m.role || m.equip || m.notes || m.comms || m.photo) {
+                members.push(m);
+            }
+        });
         data = {
             squad: document.getElementById('ws-squad')?.value || '',
-            personnel: document.getElementById('ws-personnel')?.value || ''
+            personnel: document.getElementById('ws-personnel')?.value || '',
+            members
         };
         title = "ROSTER: " + (data.squad || 'UNTITLED');
     } else if (type === 'bragboard') {
@@ -1341,8 +1698,12 @@ window.saveWorkstationCard = async function(type, id) {
     if (data) data.attachedPhoto = attachedPhoto;
     const compositeImage = await window.generateWorkstationCompositeCard(type, title, data, attachedPhoto);
 
+    const safeId = (id !== undefined && id !== null && String(id).trim() !== '' && String(id) !== 'undefined')
+        ? String(id)
+        : String(Date.now());
+
     const cardData = {
-        id: id,
+        id: safeId,
         type: type,
         title: title,
         timestamp: new Date().toISOString(),
@@ -1351,7 +1712,7 @@ window.saveWorkstationCard = async function(type, id) {
     };
 
     try {
-        await window.TRC_IDB.set('workstationLibrary', cardData.id, cardData);
+        await window.TRC_IDB.set('workstationLibrary', safeId, cardData);
 
         // Auto-sync into Intel Vault (Window #4)
         const vaultMetadata = {
@@ -1364,21 +1725,46 @@ window.saveWorkstationCard = async function(type, id) {
             casefileData: type === 'casefile' ? cardData.data : null
         };
         await window.TRC_IDB.set('intelVault', cardData.id.toString(), vaultMetadata);
-        if (typeof vaultCache !== 'undefined' && Array.isArray(vaultCache)) {
-            vaultCache = vaultCache.filter(v => v && v.id?.toString() !== cardData.id.toString() && v.label !== cardData.title && v.label !== `WORKSTATION: ${cardData.title}`);
-            vaultCache.unshift(vaultMetadata);
-            if (typeof refreshVaultGrid === 'function') refreshVaultGrid();
+        if (Array.isArray(window.vaultCache)) {
+            window.vaultCache = window.vaultCache.filter(v => v && v.id?.toString() !== cardData.id.toString());
+            window.vaultCache.unshift(vaultMetadata);
         }
+        if (typeof window.refreshVaultGrid === 'function') window.refreshVaultGrid();
 
         window.pushTacLog("WORKSTATION CARD SAVED & SYNCED TO VAULT", "SUCCESS");
         if (type === 'casefile') {
             try { localStorage.removeItem('trc_casefile_draft'); } catch(e) {}
         }
-        window.renderWorkstationMenu(true);
+        if (type === 'roster') {
+            window.renderRosterLibraryPanel();
+            if (window.showToast) window.showToast('✅ Squad Roster saved & synced to Intel Vault!');
+            else alert('✅ Squad Roster saved & synced to Intel Vault!');
+        } else {
+            window.renderWorkstationMenu(true);
+        }
     } catch (e) {
         console.error("Failed to save workstation card:", e);
         alert('Failed to save card. See console for details.');
     }
+};
+
+window.resolveWorkstationType = function(item) {
+    if (!item) return 'roster';
+    const ws = item.workstationData || item;
+    const rawType = (ws.type && ws.type !== 'workstation') ? ws.type : (item.type && item.type !== 'workstation' ? item.type : '');
+    if (['medevac', 'scorecard', 'logistics', 'roster', 'bragboard', 'journal', 'officer', 'master_op'].includes(rawType)) return rawType;
+    if (rawType === 'casefile' || rawType === 'casefile-pdf' || item.casefileData) return 'casefile';
+    if (rawType === 'officer_sitrep' || item.officerData) return 'officer';
+    const lbl = String(item.label || ws.title || item.title || '').toUpperCase();
+    if (lbl.startsWith('ROSTER:')) return 'roster';
+    if (lbl.startsWith('MEDEVAC:')) return 'medevac';
+    if (lbl.startsWith('SCORECARD:')) return 'scorecard';
+    if (lbl.startsWith('LOGISTICS:')) return 'logistics';
+    if (lbl.startsWith('BRAG BOARD:')) return 'bragboard';
+    if (lbl.startsWith('JOURNAL')) return 'journal';
+    if (lbl.startsWith('INVOICE / CASE:')) return 'casefile';
+    if (lbl.startsWith('OFFICER SITREP')) return 'officer';
+    return 'roster';
 };
 
 window.loadWorkstationCard = async function(id) {
@@ -1392,15 +1778,15 @@ window.loadWorkstationCard = async function(id) {
         }
         if (!card && window.vaultCache) {
             const vaultItem = window.vaultCache.find(v => v.id == id || v.id == parseInt(id) || v.id == id.toString());
-            if (vaultItem) card = vaultItem.workstationData || vaultItem;
+            if (vaultItem) card = vaultItem;
         }
         if (!card && window.TRC_IDB) {
             const vaultCard = await window.TRC_IDB.get('intelVault', id.toString());
-            if (vaultCard) card = vaultCard.workstationData || vaultCard;
+            if (vaultCard) card = vaultCard;
         }
         if (card) {
             const actualCard = card.workstationData || card;
-            const cardType = actualCard.type || 'medevac';
+            const cardType = window.resolveWorkstationType(card);
             openWorkstationForm(cardType, actualCard);
         } else {
             console.warn("Card not found in workstationLibrary or intelVault for ID:", id);

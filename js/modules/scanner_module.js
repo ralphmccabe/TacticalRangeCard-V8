@@ -1226,8 +1226,10 @@ class TacticalScannerController {
     openScannerFromHud() {
         const wsPanel = document.getElementById('panel-workstation');
         if (wsPanel) {
-            if (window.toggleFullscreen) window.toggleFullscreen('panel-workstation');
             if (window.openWorkstationForm) window.openWorkstationForm('scanner');
+            if (!wsPanel.classList.contains('is-maximized') && window.toggleFullscreen) {
+                window.toggleFullscreen('panel-workstation');
+            }
         }
     }
 

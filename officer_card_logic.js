@@ -482,6 +482,63 @@ window.renderOfficerForm = function(cardData = null) {
                 </div>
             </div>
 
+            <!-- FIELD CURRENCY CONVERTER -->
+            <div class="bg-slate-900/70 border border-emerald-500/30 rounded-lg p-2.5 mb-3">
+                <div class="flex items-center justify-between mb-2 flex-wrap gap-1">
+                    <span class="text-[9.5px] font-black uppercase tracking-widest text-emerald-400 flex items-center gap-1.5">
+                        <i data-lucide="banknote" class="w-3.5 h-3.5"></i> Field Currency Converter
+                    </span>
+                    <span id="officer-fx-rate-badge" class="text-[8.5px] font-mono text-slate-400">LIVE / OFFLINE RATES</span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 items-center">
+                    <input type="number" id="officer-fx-amount" value="100" step="any" oninput="window.convertOfficerCurrency()" placeholder="Amount" class="w-full bg-black border border-slate-700 rounded p-1.5 text-xs text-white font-mono focus:border-emerald-400 focus:outline-none">
+                    <select id="officer-fx-from" onchange="window.convertOfficerCurrency()" class="w-full bg-black border border-slate-700 rounded p-1.5 text-xs text-white font-bold focus:border-emerald-400 focus:outline-none">
+                        <option value="USD" selected>USD ($)</option>
+                        <option value="MXN">MXN ($)</option>
+                        <option value="CAD">CAD ($)</option>
+                        <option value="EUR">EUR (€)</option>
+                        <option value="GBP">GBP (£)</option>
+                        <option value="JPY">JPY (¥)</option>
+                        <option value="AUD">AUD ($)</option>
+                        <option value="CHF">CHF (Fr)</option>
+                        <option value="CNY">CNY (¥)</option>
+                        <option value="INR">INR (₹)</option>
+                        <option value="BRL">BRL (R$)</option>
+                        <option value="KRW">KRW (₩)</option>
+                        <option value="SGD">SGD ($)</option>
+                        <option value="HKD">HKD ($)</option>
+                        <option value="NZD">NZD ($)</option>
+                        <option value="ZAR">ZAR (R)</option>
+                        <option value="PHP">PHP (₱)</option>
+                        <option value="RUB">RUB (₽)</option>
+                    </select>
+                    <div class="flex items-center justify-center gap-1">
+                        <button type="button" onclick="window.swapOfficerCurrency()" class="bg-slate-800 hover:bg-slate-700 text-emerald-300 border border-slate-600 rounded px-2.5 py-1.5 text-xs font-black cursor-pointer" title="Swap Currencies">⇄</button>
+                    </div>
+                    <select id="officer-fx-to" onchange="window.convertOfficerCurrency()" class="w-full bg-black border border-slate-700 rounded p-1.5 text-xs text-white font-bold focus:border-emerald-400 focus:outline-none">
+                        <option value="USD">USD ($)</option>
+                        <option value="MXN" selected>MXN ($)</option>
+                        <option value="CAD">CAD ($)</option>
+                        <option value="EUR">EUR (€)</option>
+                        <option value="GBP">GBP (£)</option>
+                        <option value="JPY">JPY (¥)</option>
+                        <option value="AUD">AUD ($)</option>
+                        <option value="CHF">CHF (Fr)</option>
+                        <option value="CNY">CNY (¥)</option>
+                        <option value="INR">INR (₹)</option>
+                        <option value="BRL">BRL (R$)</option>
+                        <option value="KRW">KRW (₩)</option>
+                        <option value="SGD">SGD ($)</option>
+                        <option value="HKD">HKD ($)</option>
+                        <option value="NZD">NZD ($)</option>
+                        <option value="ZAR">ZAR (R)</option>
+                        <option value="PHP">PHP (₱)</option>
+                        <option value="RUB">RUB (₽)</option>
+                    </select>
+                    <div class="col-span-2 sm:col-span-1 bg-black border border-emerald-500/40 rounded p-1.5 text-right font-mono text-xs font-black text-emerald-300" id="officer-fx-result">--</div>
+                </div>
+            </div>
+
             <!-- SECTION 4: COMMS & SUMMARY NOTES -->
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 mb-3">
                 <div>
@@ -655,6 +712,64 @@ window.renderOfficerPhotoThumbnails = function() {
     `).join('');
 
     if (window.lucide) window.lucide.createIcons();
+    if (window.convertOfficerCurrency) window.convertOfficerCurrency();
+};
+
+window.trcFxRatesCache = window.trcFxRatesCache || {
+    USD: 1, MXN: 20.1, CAD: 1.43, EUR: 0.95, GBP: 0.79, JPY: 156.0, AUD: 1.59,
+    CHF: 0.89, CNY: 7.29, INR: 84.9, BRL: 6.08, KRW: 1435.0, SGD: 1.35, HKD: 7.77, NZD: 1.77, ZAR: 18.1, PHP: 58.6, RUB: 102.5
+};
+window.trcFxFetchStarted = false;
+
+window.convertOfficerCurrency = function() {
+    const amtEl = document.getElementById('officer-fx-amount');
+    const fromEl = document.getElementById('officer-fx-from');
+    const toEl = document.getElementById('officer-fx-to');
+    const resEl = document.getElementById('officer-fx-result');
+    const badgeEl = document.getElementById('officer-fx-rate-badge');
+    if (!amtEl || !fromEl || !toEl || !resEl) return;
+
+    if (!window.trcFxFetchStarted) {
+        window.trcFxFetchStarted = true;
+        try {
+            const cached = localStorage.getItem('trc_fx_rates_v1');
+            if (cached) Object.assign(window.trcFxRatesCache, JSON.parse(cached));
+        } catch(e) {}
+        fetch('https://open.er-api.com/v6/latest/USD')
+            .then(r => r.json())
+            .then(d => {
+                if (d && d.rates) {
+                    ['USD','MXN','CAD','EUR','GBP','JPY','AUD','CHF','CNY','INR','BRL','KRW','SGD','HKD','NZD','ZAR','PHP','RUB'].forEach(c => {
+                        if (d.rates[c]) window.trcFxRatesCache[c] = d.rates[c];
+                    });
+                    try { localStorage.setItem('trc_fx_rates_v1', JSON.stringify(window.trcFxRatesCache)); } catch(e) {}
+                    if (badgeEl) badgeEl.textContent = 'LIVE RATES SYNCED';
+                    window.convertOfficerCurrency();
+                }
+            })
+            .catch(() => {
+                if (badgeEl) badgeEl.textContent = 'OFFLINE CACHED RATES';
+            });
+    }
+
+    const amt = parseFloat(amtEl.value);
+    const from = fromEl.value || 'USD';
+    const to = toEl.value || 'MXN';
+    if (isNaN(amt)) { resEl.textContent = '--'; return; }
+    const rates = window.trcFxRatesCache;
+    const usdVal = amt / (rates[from] || 1);
+    const outVal = usdVal * (rates[to] || 1);
+    resEl.textContent = `${outVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${to}`;
+};
+
+window.swapOfficerCurrency = function() {
+    const fromEl = document.getElementById('officer-fx-from');
+    const toEl = document.getElementById('officer-fx-to');
+    if (!fromEl || !toEl) return;
+    const tmp = fromEl.value;
+    fromEl.value = toEl.value;
+    toEl.value = tmp;
+    window.convertOfficerCurrency();
 };
 
 // Render Multi-Party Roster Rows with Field Intel (DL & VIN Decoders)

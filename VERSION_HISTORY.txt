@@ -453,7 +453,29 @@ v8.77.4.6 - REAL ISR CAPTURES: SNAPSHOT TO VAULT, PIN TO MAP, & WEBM RECORDER
 
 ============================================================
 v8.77.9.1 - DEPLOYED 2026-12-20 13:37:22
-* Version auto-bumped from v8.77.9.0
-* Service Worker cache updated to: trc-v8.77.9.1
-* All tactical systems: OPERATIONAL
-* Toast updater: ACTIVE - users will see update prompt on next app open
+* Tac-Comms LiveKit Security Hardening:
+  - Moved LiveKit token signing off the client into Supabase Edge Function (livekit-token) and removed hardcoded API secrets from sfu_audio.js.
+* Camera Viewport (#panel-mainview) Minimized Mode:
+  - Disabled auto-maximize when clicking inside the camera window on PC/mobile; only the maximize/minimize button toggles fullscreen so you can use the rest of the dashboard while viewing Scope Cam.
+  - Fixed mobile CSS height override so Scope Cam stays a compact 260px minimized window on phones.
+* Header & UI Polish:
+  - Centered the Day/Night toggle button directly under the app title and above the action icons on both PC and mobile.
+  - Removed changelog popup on version badge click so users see the version number only.
+* Repo & Sandbox Workflow Cleanup:
+  - Restored local sandbox banner + snapshot/stage endpoints and untracked unused/dev files from GitHub.
+
+============================================================
+v8.77.9.17 - SQUAD ROSTER PROFILES, VAULT REWORK, LIVE ID SCANNER & FIELD CURRENCY
+* Window #6 Squad Accountability Roster:
+  - Upgraded Squad Status with individual Team Member Profile cards (+ ADD PLAYER): Callsign, Role, Status, Comms, Equipment & Belongings, Capabilities/Notes, and auto-compressed face photo icon.
+  - Added collapsible Saved Squad Rosters library and baked player avatars & details onto the composite Range Card image.
+  - Fixed Intel Vault WORKSTATION button with a form selector dropdown (AUTO / SQUAD STATUS / CASE FILE / MEDEVAC / etc.) and fixed window.vaultCache + window.refreshVaultGrid() sync on save.
+* Main Viewer & Chat Intel Clarity:
+  - Rendered clean, large, high-contrast HTML Workstation/Roster cards in INTEL REVIEW with an EDIT / REWORK IN #6 button and removed duplicate/nested card screenshots.
+  - Raised chat image clarity (1100px / 0.88) and compressed attachedPhoto + member thumbnails so Mobile <-> PC transfers reliably.
+* Window #6 Forms, Scanner & Light Mode:
+  - Opened all 6 Mission Command (OPORD/PACE/Range/PMCS/Checklist/AAR) sections by default.
+  - Fixed main-page SCANNER and SQUAD ISR buttons on both PC and Mobile.
+  - Added Live Camera Barcode Scanner modal with red laser reticle + Tesseract OCR fallback for Driver License SCAN ID.
+  - Added 18-currency Field Currency Converter (including USD, MXN, EUR, GBP, RUB, etc.) with live + offline cached rates above TAC Comms in Officer SITREP.
+  - Fixed Light Mode Flavor color on Window #6 < BACK button and normalized case-insensitive LiveKit room names in sfu_audio.js.

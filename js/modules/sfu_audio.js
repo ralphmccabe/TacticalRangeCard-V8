@@ -194,7 +194,7 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
     currentFreq = freq;
     localAudioTrack = null;
 
-    const roomName = missionId + '-' + freq;
+    const roomName = (missionId || 'TRC-MISSION-V8').trim().toUpperCase() + '-' + freq;
 
     try {
         if (window.pushTacLog) window.pushTacLog('CONNECTING [' + freq + ']...', 'SYS');
@@ -289,6 +289,10 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
 
         });
 
+        room.on(window.LivekitClient.RoomEvent.ParticipantConnected, function(participant) {
+            if (window.pushTacLog) window.pushTacLog('SFU PEER: ' + participant.identity, 'SYS');
+        });
+
         // Channel-busy indicator
         room.on(window.LivekitClient.RoomEvent.ActiveSpeakersChanged, function(speakers) {
             var btn      = document.getElementById('ptt-btn');
@@ -336,9 +340,11 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
             await localAudioTrack.mute(); // Muted by default until PTT is pressed
         } catch(micErr) {
             console.warn('[SFU] Pre-warm mic deferred until PTT press:', micErr);
+            if (window.pushTacLog) window.pushTacLog('MIC DEFERRED: ' + (micErr.message || micErr), 'WARNING');
         }
 
-        if (window.pushTacLog) window.pushTacLog('LINK SECURED [' + freq + '] — PTT READY', 'SUCCESS');
+        const peerCount = room.remoteParticipants ? room.remoteParticipants.size : 0;
+        if (window.pushTacLog) window.pushTacLog('LINK SECURED [' + freq + '] — PTT READY (PEERS: ' + peerCount + ')', 'SUCCESS');
 
         // ── Expose PTT handlers on window for trc_core to call ──
         window.sfuStartPTT = async function() {
@@ -358,6 +364,9 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
             if (spk) { spk.innerText = 'TX: ' + callsign; spk.style.color = '#34d399'; }
 
             playTone('permit');
+            if (currentRoom && currentRoom.startAudio) {
+                currentRoom.startAudio().catch(function(){});
+            }
             startVoiceTranscription();
 
             // Dispatch event for tactical scanner ducking

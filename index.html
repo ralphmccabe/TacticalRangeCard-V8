@@ -605,7 +605,7 @@ try {
     <!-- LOCAL_TESTING_BANNER_START -->
     <div id="local-testing-banner" style="background: repeating-linear-gradient(45deg, #7f1d1d, #7f1d1d 10px, #991b1b 10px, #991b1b 20px); border-bottom: 2px solid #ef4444; color: white; text-align: center; font-family: monospace; font-size: 10px; font-weight: bold; padding: 6px; letter-spacing: 0.05em; z-index: 99999; position: relative; display: flex; align-items: center; justify-content: center; gap: 15px; flex-wrap: wrap;">
         <span>⚠️ LOCAL TESTING ENVIRONMENT - DO NOT PUSH TO PRODUCTION ⚠️</span>
-        <button id="snapshot-btn" onclick="takeSnapshotBackground()" style="background: #10b981; border: 1px solid #34d399; color: black; font-size: 8px; font-weight: 900; padding: 2px 8px; border-radius: 3px; cursor: pointer; text-transform: uppercase; font-family: monospace; transition: all 0.2s;">📸 DRAFT SNAPSHOT v8.77.9.1</button>
+        <button id="snapshot-btn" onclick="takeSnapshotBackground()" style="background: #10b981; border: 1px solid #34d399; color: black; font-size: 8px; font-weight: 900; padding: 2px 8px; border-radius: 3px; cursor: pointer; text-transform: uppercase; font-family: monospace; transition: all 0.2s;">📸 DRAFT SNAPSHOT v8.77.9.17</button>
         <button id="stage-btn" onclick="stageToProduction()" style="background: #3b82f6; border: 1px solid #60a5fa; color: white; font-size: 8px; font-weight: 900; padding: 2px 8px; border-radius: 3px; cursor: pointer; text-transform: uppercase; font-family: monospace; transition: all 0.2s; white-space: nowrap;">🚀 STAGE TO "READY TO BE PUSHED"</button>
     </div>
     <script>
@@ -787,7 +787,7 @@ try {
                                 <i data-lucide="flame" class="w-3 h-3 mr-1 text-orange-400"></i> MOST WANTED
                             </button>
 
-                            <button id="openScannerBtn" onclick="if(window.TacticalScanner) window.TacticalScanner.openScannerFromHud()" class="text-cyan-400 hover:text-white hover:bg-cyan-900 p-1 px-2 flex items-center justify-center transition-all shrink-0 font-black uppercase text-[9px] md:text-[10px] tracking-widest border border-cyan-500/50 rounded shadow-[0_0_10px_rgba(6,182,212,0.25)]" title="Civilian Tactical Scanner (Marine, Air, NOAA, Dispatch)" aria-label="Tac Scanner">
+                            <button id="openScannerBtn" onclick="(function(){ if(window.ensureTacticalDashboardOpen) window.ensureTacticalDashboardOpen(); const wp=document.getElementById('panel-workstation'); if(window.openWorkstationForm) window.openWorkstationForm('scanner'); if(wp && !wp.classList.contains('is-maximized') && window.toggleFullscreen) window.toggleFullscreen('panel-workstation'); if(!document.getElementById('trc-scanner-deck-container') && window.TacticalScanner){ window.TacticalScanner.renderDeck(document.getElementById('workstation-container')); } })()" class="text-cyan-400 hover:text-white hover:bg-cyan-900 p-1 px-2 flex items-center justify-center transition-all shrink-0 font-black uppercase text-[9px] md:text-[10px] tracking-widest border border-cyan-500/50 rounded shadow-[0_0_10px_rgba(6,182,212,0.25)] cursor-pointer" title="Civilian Tactical Scanner (Marine, Air, NOAA, Dispatch)" aria-label="Tac Scanner">
                                 <i data-lucide="radio" class="w-3 h-3 mr-1 text-cyan-400"></i> SCANNER
                             </button>
                             <button id="openIsrBtn" onclick="toggleFullscreen('panel-isr')" class="text-emerald-400 hover:text-white hover:bg-emerald-900 p-1 px-2 flex items-center justify-center transition-all shrink-0 font-black uppercase text-[9px] md:text-[10px] tracking-widest border border-emerald-500/50 rounded shadow-[0_0_10px_rgba(16,185,129,0.25)] cursor-pointer" title="Tactical ISR, Drone &amp; Bodycam Matrix" aria-label="Tactical ISR">
@@ -6400,9 +6400,23 @@ try {
 
                                     </button>
 
-                                    <button id="vault-to-workstation-btn" class="text-[8px] bg-purple-950/80 text-purple-400 px-2 py-1 rounded border border-purple-700 hover:bg-purple-600 hover:text-white transition-colors flex items-center gap-1 font-bold uppercase" title="Operators Workstation" aria-label="Workstation">
-                                        <i data-lucide="monitor" class="w-3 h-3"></i> WORKSTATION
-                                    </button>
+                                    <div class="inline-flex items-center rounded border border-purple-700 overflow-hidden bg-purple-950/80">
+                                        <select id="vault-workstation-target" class="bg-black/70 text-purple-300 text-[8px] font-bold uppercase px-1.5 py-1 border-r border-purple-700/70 focus:outline-none cursor-pointer" title="Choose Workstation Form (or Auto-Detect)">
+                                            <option value="auto">AUTO</option>
+                                            <option value="roster">SQUAD STATUS</option>
+                                            <option value="casefile">CASE FILE</option>
+                                            <option value="medevac">9-LINE MEDEVAC</option>
+                                            <option value="scorecard">SCORECARD</option>
+                                            <option value="logistics">LOGISTICS</option>
+                                            <option value="bragboard">BRAG BOARD</option>
+                                            <option value="journal">JOURNAL</option>
+                                            <option value="officer">OFFICER SITREP</option>
+                                            <option value="master_op">OP-PLAN</option>
+                                        </select>
+                                        <button id="vault-to-workstation-btn" class="text-[8px] text-purple-400 px-2 py-1 hover:bg-purple-600 hover:text-white transition-colors flex items-center gap-1 font-bold uppercase cursor-pointer" title="Send checked card to Operators Workstation" aria-label="Workstation">
+                                            <i data-lucide="monitor" class="w-3 h-3"></i> WORKSTATION
+                                        </button>
+                                    </div>
 
                                     <button id="vault-to-whiteboard-btn" class="text-[8px] bg-cyan-950/80 text-cyan-300 px-2 py-1 rounded border border-cyan-700 hover:bg-cyan-600 hover:text-white transition-colors flex items-center gap-1 font-bold uppercase shadow-[0_0_10px_rgba(34,211,238,0.2)]" title="Regrade to Whiteboard" aria-label="Whiteboard">
                                         <i data-lucide="pen-tool" class="w-3 h-3"></i> WHITEBOARD
@@ -7338,10 +7352,10 @@ try {
     <script src="lib/Sortable.min.js" defer></script>
 
     <!-- MAIN SCRIPTS -->
-    <script src="./trc_core.js?v=8.77.8.5" defer></script>
-    <script src="./workstation_logic.js?v=8.30" defer></script>
-    <script src="./field_intel_logic.js?v=8.30" defer></script>
-    <script src="./officer_card_logic.js?v=8.30" defer></script>
+    <script src="./trc_core.js?v=8.77.9.5" defer></script>
+    <script src="./workstation_logic.js?v=8.77.9.5" defer></script>
+    <script src="./field_intel_logic.js?v=8.77.9.10" defer></script>
+    <script src="./officer_card_logic.js?v=8.77.9.12" defer></script>
     <script src="./gametag_logic.js?v=8.77.2.0" defer></script>
     <script src="./bolo_logic.js?v=8.30" defer></script>
     <script src="./license_logic.js?v=8.77.2.0" defer></script>
@@ -7463,7 +7477,7 @@ try {
 
     <script>
 
-        window.APP_VERSION = 'v8.77.9.1';
+        window.APP_VERSION = 'v8.77.9.17';
 
         if(document.getElementById('header-version-display')) {
 
@@ -8761,7 +8775,7 @@ try {
             </div>
             <!-- Footer -->
             <div class="mt-3 pt-3 border-t border-slate-800 flex justify-between items-center text-[10px] text-slate-400 shrink-0">
-                <span>CURRENT VERSION: <strong class="text-emerald-400">v8.77.9.1</strong></span>
+                <span>CURRENT VERSION: <strong class="text-emerald-400">v8.77.9.17</strong></span>
                 <button type="button" onclick="window.closeVersionHistoryModal()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded font-bold uppercase transition-all cursor-pointer">CLOSE</button>
             </div>
         </div>
@@ -10381,8 +10395,8 @@ try {
             }
         };
     </script>
-    <script src="js/modules/scanner_module.js?v=8.77.0.0" defer></script>
-    <script src="js/modules/sfu_audio.js?v=8.77.0.2" defer></script>
+    <script src="js/modules/scanner_module.js?v=8.77.9.14" defer></script>
+    <script src="js/modules/sfu_audio.js?v=8.77.9.3" defer></script>
 
     <!-- DAY / NIGHT (LIGHT / DARK) THEME ENGINE -->
     <script>
@@ -10448,6 +10462,7 @@ try {
 </body>
 
 </html>
+
 
 
 

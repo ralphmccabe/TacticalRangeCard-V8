@@ -1,20 +1,20 @@
-/* TRC-VERSION - v8.77.9.1 */
-const CACHE_NAME = 'trc-v8.77.9.1';
+/* TRC-VERSION - v8.77.9.17 */
+const CACHE_NAME = 'trc-v8.77.9.17';
 const ASSETS = [
     './',
     './index.html?v=8.77.4.9',
     './style.css?v=8.77.4.11',
-    './trc_core.js?v=8.77.8.5',
-    './js/modules/sfu_audio.js?v=8.77.0.2',
-    './field_intel_logic.js?v=8.30',
+    './trc_core.js?v=8.77.9.5',
+    './js/modules/sfu_audio.js?v=8.77.9.3',
+    './field_intel_logic.js?v=8.77.9.10',
     './blog_logic.js?v=8.77.3.4',
     './isr_logic.js?v=8.77.8.16',
     './manifest.json',
     './icon-512.png',
     './icon-192.png',
     './splash-page.jpg',
-    './workstation_logic.js?v=8.77.3.3',
-    './officer_card_logic.js?v=8.30',
+    './workstation_logic.js?v=8.77.9.5',
+    './officer_card_logic.js?v=8.77.9.12',
     './gametag_logic.js?v=8.77.2.0',
     './bolo_logic.js?v=8.30',
     './license_logic.js?v=8.77.2.0',
@@ -154,6 +154,7 @@ self.addEventListener('fetch', event => {
         })
     );
 });
+
 
 
 

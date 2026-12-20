@@ -3071,22 +3071,24 @@ function initializeTacticalDashboard2() {
     const launchBtn = document.getElementById('launchToolsDashboardBtn');
     const exitBtn = document.getElementById('exitDashboardBtn');
 
+    window.ensureTacticalDashboardOpen = function() {
+        if (!dashShell) return;
+        dashShell.classList.remove('hidden');
+        dashShell.classList.add('flex');
+        document.body.classList.add('tactical-dashboard-active');
+        if (!window.dashClockInterval) {
+            const updateClock = () => {
+                const el = document.getElementById('dash-clock');
+                if(el) el.textContent = new Date().toLocaleTimeString('en-US', {hour12: false});
+            };
+            updateClock();
+            window.dashClockInterval = setInterval(updateClock, 1000);
+        }
+        if (window.lucide) window.lucide.createIcons();
+    };
+
     if (launchBtn && dashShell) {
-        launchBtn.addEventListener('click', () => {
-            dashShell.classList.remove('hidden');
-            dashShell.classList.add('flex');
-            document.body.classList.add('tactical-dashboard-active');
-            // Update live clock loop if not already running
-            if (!window.dashClockInterval) {
-                const updateClock = () => {
-                    const el = document.getElementById('dash-clock');
-                    if(el) el.textContent = new Date().toLocaleTimeString('en-US', {hour12: false});
-                };
-                updateClock();
-                window.dashClockInterval = setInterval(updateClock, 1000);
-            }
-            if (window.lucide) window.lucide.createIcons();
-        });
+        launchBtn.addEventListener('click', window.ensureTacticalDashboardOpen);
     }
 
     if (exitBtn && dashShell) {
@@ -3110,6 +3112,11 @@ function initializeTacticalDashboard2() {
     window.toggleFullscreen = function(panelId) {
         const panel = document.getElementById(panelId);
         if (!panel) return;
+
+        // If called from main page while dashboard is hidden, open dashboard first
+        if (dashShell && dashShell.classList.contains('hidden') && dashShell.contains(panel)) {
+            window.ensureTacticalDashboardOpen();
+        }
 
         const isMax = panel.classList.contains('is-maximized');
         
@@ -3175,7 +3182,8 @@ function initializeTacticalDashboard2() {
                 const hasActiveForm = document.getElementById('officer-form-wrapper') ||
                                       document.getElementById('casefile-form-wrapper') ||
                                       document.querySelector('.ws-active-card-form') ||
-                                      document.getElementById('master-op-form-wrapper');
+                                      document.getElementById('master-op-form-wrapper') ||
+                                      document.getElementById('trc-scanner-deck-container');
                 if (!hasActiveForm && typeof window.renderWorkstationMenu === 'function') {
                     window.renderWorkstationMenu();
                 }
@@ -8689,11 +8697,25 @@ function initializeTacticalDashboard2() {
             const selectedId = checkedBoxes[0].dataset.vaultId || checkedBoxes[0].name || checkedBoxes[0].value;
             const item = vaultCache.find(v => v && (v.id == selectedId || v.id == selectedId.toString()));
             if (item) {
-                const caseData = item.casefileData || (item.workstationData && item.workstationData.data) || item;
-                if (window.loadCaseFileBackToEditor) {
-                    window.loadCaseFileBackToEditor(caseData);
-                } else if (window.loadWorkstationBackToEditorById) {
-                    window.loadWorkstationBackToEditorById(selectedId);
+                const targetSelect = document.getElementById('vault-workstation-target');
+                const chosenTarget = targetSelect ? targetSelect.value : 'auto';
+                const detectedType = (typeof window.resolveWorkstationType === 'function')
+                    ? window.resolveWorkstationType(item)
+                    : (item.workstationData?.type || (item.type === 'casefile-pdf' ? 'casefile' : ''));
+                const wsType = (chosenTarget && chosenTarget !== 'auto') ? chosenTarget : (detectedType || 'casefile');
+                const wsCard = item.workstationData || item;
+
+                if (wsType === 'casefile') {
+                    const caseData = item.casefileData || (item.workstationData && item.workstationData.data) || item;
+                    if (window.loadCaseFileBackToEditor) {
+                        window.loadCaseFileBackToEditor(caseData);
+                    }
+                } else if (typeof window.openWorkstationForm === 'function') {
+                    const normalizedCard = (wsCard && wsCard.data)
+                        ? Object.assign({}, wsCard, { id: item.id || wsCard.id || Date.now(), type: wsType })
+                        : { id: item.id || Date.now(), type: wsType, title: item.label || '', data: { attachedPhoto: item.image || '' } };
+                    if (window.toggleFullscreen) window.toggleFullscreen('panel-workstation');
+                    window.openWorkstationForm(wsType, normalizedCard);
                 }
             }
             checkedBoxes.forEach(cb => cb.checked = false);
@@ -10744,7 +10766,7 @@ function initializeTacticalDashboard2() {
         // ── AUTO-SAVE INCOMING IMAGES & CARDS TO INTEL VAULT & WORKSTATION ──────────────
         if (!isMe && !(tapeMetadata && tapeMetadata.isPristineImage)) {
             if (imageBase64 || isBizCard || tapeMetadata) {
-                const wsCardData = tapeMetadata?.workstationData || (tapeMetadata && ['medevac', 'scorecard', 'logistics', 'roster', 'bragboard', 'officer', 'workstation', 'master_op'].includes(tapeMetadata.type) ? tapeMetadata : null);
+                const wsCardData = tapeMetadata?.workstationData || (tapeMetadata && ['medevac', 'scorecard', 'logistics', 'roster', 'bragboard', 'officer', 'workstation', 'master_op', 'casefile', 'casefile-pdf', 'journal'].includes(tapeMetadata.type) ? tapeMetadata : null);
 
                 const cardId = tapeMetadata?.id || wsCardData?.id || Date.now();
                 const label = (tapeMetadata && (tapeMetadata.label || tapeMetadata.title))
@@ -12559,6 +12581,87 @@ function initializeTacticalDashboard2() {
             if (window.lucide) window.lucide.createIcons();
             cardViewer.classList.remove('hidden');
             if (imgViewer) imgViewer.classList.add('hidden');
+        } else if ((isWsCard || isCasefile) && cardViewer) {
+            const wsObj = item.workstationData || item;
+            const wsType = wsObj.type || (isCasefile ? 'casefile' : item.type) || 'workstation';
+            const wsData = wsObj.data || item.casefileData || item.data || {};
+            const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+            const members = Array.isArray(wsData.members) ? wsData.members : [];
+            const cardImg = item.image || wsObj.image || '';
+
+            let bodyHtml = '';
+            if (wsType === 'roster') {
+                bodyHtml += `
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-sm">
+                        <div class="bg-slate-900 border border-blue-500/40 rounded-lg p-3">
+                            <div class="text-[10px] font-black uppercase tracking-wider text-blue-400">Squad / Element</div>
+                            <div class="text-white font-black text-base mt-0.5">${esc(wsData.squad || item.label || 'UNTITLED')}</div>
+                        </div>
+                        <div class="bg-slate-900 border border-blue-500/40 rounded-lg p-3">
+                            <div class="text-[10px] font-black uppercase tracking-wider text-blue-400">Personnel Status</div>
+                            <div class="text-slate-100 font-bold text-sm whitespace-pre-wrap mt-0.5">${esc(wsData.personnel || 'N/A')}</div>
+                        </div>
+                    </div>`;
+                if (members.length > 0) {
+                    bodyHtml += `<div class="space-y-3 mt-2">` + members.map((m, idx) => {
+                        const st = m.status || 'GREEN';
+                        const stCls = st === 'GREEN' ? 'bg-emerald-950 text-emerald-300 border-emerald-500/60' : st === 'AMBER' ? 'bg-amber-950 text-amber-300 border-amber-500/60' : 'bg-red-950 text-red-300 border-red-500/60';
+                        const photoHtml = (m.photo && typeof m.photo === 'string' && m.photo.startsWith('data:image'))
+                            ? `<img src="${m.photo}" class="w-20 h-20 rounded-xl object-cover border-2 border-blue-400/60 shrink-0 shadow-lg">`
+                            : `<div class="w-20 h-20 rounded-xl bg-slate-950 border-2 border-slate-700 flex items-center justify-center text-blue-400 font-black text-xl shrink-0">${esc((m.name || 'P' + (idx + 1)).slice(0, 2).toUpperCase())}</div>`;
+                        return `
+                            <div class="bg-slate-900 border-2 border-blue-500/40 rounded-xl p-3 flex gap-3 items-start text-left shadow-md">
+                                ${photoHtml}
+                                <div class="min-w-0 flex-1 space-y-1">
+                                    <div class="flex items-center justify-between gap-2 flex-wrap">
+                                        <span class="font-black text-base sm:text-lg text-white uppercase tracking-wide">${esc(m.name || 'PLAYER ' + (idx + 1))}${m.role ? ' <span class="text-blue-300 font-extrabold">| ' + esc(m.role) + '</span>' : ''}</span>
+                                        <span class="text-xs font-mono font-black px-2.5 py-0.5 rounded border ${stCls}">${esc(st)}</span>
+                                    </div>
+                                    ${m.comms ? `<div class="text-sm text-cyan-300 font-mono font-bold">COMMS: ${esc(m.comms)}</div>` : ''}
+                                    ${m.equip ? `<div class="text-sm text-white font-semibold">EQUIP: ${esc(m.equip)}</div>` : ''}
+                                    ${m.notes ? `<div class="text-sm text-slate-300">NOTES: ${esc(m.notes)}</div>` : ''}
+                                </div>
+                            </div>`;
+                    }).join('') + `</div>`;
+                }
+            } else {
+                const skipKeys = new Set(['image', 'attachedPhoto', 'mainAttachedImage', 'exhibitImages', 'attachedExhibits', 'members', 'scenePhotos', 'sketchImage']);
+                const entries = Object.entries(wsData).filter(([k, v]) => !skipKeys.has(k) && v !== null && v !== undefined && String(v).trim() !== '');
+                if (entries.length > 0) {
+                    bodyHtml += `<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-left">` + entries.map(([k, v]) => `
+                        <div class="bg-slate-900 border border-slate-700 rounded-lg p-3">
+                            <div class="text-[10px] font-black uppercase tracking-wider text-cyan-400">${esc(k.replace(/_/g, ' '))}</div>
+                            <div class="text-white font-bold text-sm sm:text-base whitespace-pre-wrap break-words mt-1">${esc(v)}</div>
+                        </div>`).join('') + `</div>`;
+                }
+            }
+
+            const realAttachedPhoto = wsData.attachedPhoto || wsData.mainAttachedImage || '';
+            if (realAttachedPhoto && typeof realAttachedPhoto === 'string' && realAttachedPhoto.startsWith('data:image')) {
+                bodyHtml += `
+                    <div class="mt-2 bg-black rounded-xl border border-slate-700 p-1.5">
+                        <img src="${realAttachedPhoto}" class="w-full max-h-80 rounded-lg object-contain mx-auto">
+                    </div>`;
+            } else if (!bodyHtml && cardImg && typeof cardImg === 'string' && cardImg.startsWith('data:image')) {
+                bodyHtml += `
+                    <div class="mt-2 bg-black rounded-xl border border-slate-700 p-1.5">
+                        <img src="${cardImg}" class="w-full h-auto rounded-lg object-contain">
+                    </div>`;
+            }
+
+            const safeId = esc(item.id || wsObj.id || '');
+            cardViewer.innerHTML = `
+                <div class="w-full h-full bg-[#090d16] border-2 border-blue-500/70 rounded-xl px-2.5 pb-3 sm:px-4 flex flex-col gap-2 overflow-y-auto custom-scrollbar text-left" style="padding-top: 56px;">
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-slate-800 shrink-0 bg-[#090d16]">
+                        <span class="text-xs font-black uppercase tracking-wider text-blue-400 truncate max-w-[220px] sm:max-w-md">${esc(item.label || wsObj.title || 'INTEL CARD')}</span>
+                        ${safeId ? `<button type="button" onclick="event.stopPropagation(); if(window.closeSurveillanceReview) window.closeSurveillanceReview(); if(window.toggleFullscreen) window.toggleFullscreen('panel-workstation'); if(window.loadWorkstationCard) window.loadWorkstationCard('${safeId}');" class="bg-blue-600 hover:bg-blue-500 text-white font-black text-[10px] px-3 py-1.5 rounded-full uppercase tracking-wider cursor-pointer shadow">✏️ EDIT / REWORK IN #6</button>` : ''}
+                    </div>
+                    <div class="space-y-2">${bodyHtml || '<div class="text-xs text-slate-400">No readable fields attached.</div>'}</div>
+                </div>`;
+            cardViewer.className = "w-full h-full max-h-full overflow-y-auto custom-scrollbar p-1.5 relative z-20";
+            if (window.lucide) window.lucide.createIcons();
+            cardViewer.classList.remove('hidden');
+            if (imgViewer) imgViewer.classList.add('hidden');
         } else if (imgViewer) {
             if (cardViewer) cardViewer.classList.add('hidden');
             imgViewer.src = item.image || item.data;
@@ -13279,37 +13382,46 @@ ${cardImgHtml}
                         (item.label && (item.label.startsWith('GEO') || item.label.startsWith('ROUTE') || item.label.includes('IMPORTED') || item.label.includes('MAP')))
                     );
 
-                    // High clarity for Geo Matrix cards so coordinates, stamps, and satellite grids are razor sharp on receiver's end
+                    const isWorkstationItem = item.type === 'workstation' || Boolean(item.workstationData);
+
+                    // High clarity for Geo Matrix & Workstation/Roster cards so text, stamps, and grids are razor sharp
                     if (isGeoItem) {
                         compressedImg = await safeImage(item.image, 1000, 0.88);
                         payloadItem.type = 'geomatrix';
+                    } else if (isWorkstationItem) {
+                        compressedImg = await safeImage(item.image, 1100, 0.88);
                     } else {
                         compressedImg = await safeImage(item.image, 750, 0.70);
                     }
 
+                    const shrinkNestedData = async (d) => {
+                        if (!d) return;
+                        delete d.image;
+                        if (d.exhibitImages) delete d.exhibitImages;
+                        if (d.attachedPhoto) {
+                            d.attachedPhoto = await safeImage(d.attachedPhoto, 480, 0.72);
+                        }
+                        if (d.sketchImage) {
+                            d.sketchImage = await safeImage(d.sketchImage, 550, 0.65);
+                        }
+                        if (d.scenePhotos && d.scenePhotos.length > 0) {
+                            d.scenePhotos = await Promise.all(d.scenePhotos.map(p => safeImage(p, 420, 0.55)));
+                        }
+                        if (Array.isArray(d.members) && d.members.length > 0) {
+                            d.members = await Promise.all(d.members.map(async m => {
+                                if (!m || !m.photo) return m;
+                                const copy = Object.assign({}, m);
+                                copy.photo = await safeImage(copy.photo, 96, 0.65);
+                                return copy;
+                            }));
+                        }
+                    };
+
                     // Compress heavy nested base64 image duplicates to keep payload under limits for broadcast
-                    if (payloadItem.data) {
-                        delete payloadItem.data.image;
-                        if (payloadItem.data.exhibitImages) delete payloadItem.data.exhibitImages;
-                        if (payloadItem.data.sketchImage) {
-                            payloadItem.data.sketchImage = await safeImage(payloadItem.data.sketchImage, 550, 0.65);
-                        }
-                        if (payloadItem.data.scenePhotos && payloadItem.data.scenePhotos.length > 0) {
-                            payloadItem.data.scenePhotos = await Promise.all(payloadItem.data.scenePhotos.map(p => safeImage(p, 420, 0.55)));
-                        }
-                    }
+                    await shrinkNestedData(payloadItem.data);
                     if (payloadItem.workstationData) {
                         delete payloadItem.workstationData.image;
-                        if (payloadItem.workstationData.data) {
-                            delete payloadItem.workstationData.data.image;
-                            if (payloadItem.workstationData.data.exhibitImages) delete payloadItem.workstationData.data.exhibitImages;
-                            if (payloadItem.workstationData.data.sketchImage) {
-                                payloadItem.workstationData.data.sketchImage = await safeImage(payloadItem.workstationData.data.sketchImage, 550, 0.65);
-                            }
-                            if (payloadItem.workstationData.data.scenePhotos && payloadItem.workstationData.data.scenePhotos.length > 0) {
-                                payloadItem.workstationData.data.scenePhotos = await Promise.all(payloadItem.workstationData.data.scenePhotos.map(p => safeImage(p, 420, 0.55)));
-                            }
-                        }
+                        await shrinkNestedData(payloadItem.workstationData.data);
                     }
                 }
 

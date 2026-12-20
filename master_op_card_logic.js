@@ -92,7 +92,7 @@ window.openMasterOpForm = function(cardData = null) {
                         </span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                     </button>
-                    <div id="mop-sec-opord" class="p-3 space-y-3 ${isNew ? '' : 'hidden'}">
+                    <div id="mop-sec-opord" class="p-3 space-y-3">
                         <div>
                             <div class="flex justify-between items-center mb-1">
                                 <label class="text-[9px] font-black uppercase text-emerald-400/80 tracking-wider">Situation (Weather/Tide/Suspects)</label>
@@ -139,7 +139,7 @@ window.openMasterOpForm = function(cardData = null) {
                         </span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                     </button>
-                    <div id="mop-sec-pace" class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 hidden">
+                    <div id="mop-sec-pace" class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div><label class="block text-[9px] font-black uppercase text-blue-400/80 tracking-wider mb-1">Primary (P)</label><input type="text" id="mop-pace-pri" maxlength="20" value="${pacePri}" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-white font-mono focus:border-blue-500 focus:outline-none" placeholder="VHF Ch 1"></div>
                         <div><label class="block text-[9px] font-black uppercase text-blue-400/80 tracking-wider mb-1">Alternate (A)</label><input type="text" id="mop-pace-alt" maxlength="20" value="${paceAlt}" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-white font-mono focus:border-blue-500 focus:outline-none" placeholder="UHF Ch 3"></div>
                         <div><label class="block text-[9px] font-black uppercase text-blue-400/80 tracking-wider mb-1">Contingency (C)</label><input type="text" id="mop-pace-con" maxlength="20" value="${paceCon}" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-white font-mono focus:border-blue-500 focus:outline-none" placeholder="Cell Phone"></div>
@@ -155,7 +155,7 @@ window.openMasterOpForm = function(cardData = null) {
                         </span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                     </button>
-                    <div id="mop-sec-range" class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 hidden">
+                    <div id="mop-sec-range" class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div class="sm:col-span-2"><label class="block text-[9px] font-black uppercase text-red-500/80 tracking-wider mb-1">Left / Right Limits of Fire</label><input type="text" id="mop-rc-limits" maxlength="20" value="${rcLimits}" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-white focus:border-red-500 focus:outline-none" placeholder="Left: Big Oak, Right: Creek"></div>
                         <div class="sm:col-span-2">
                             <div class="flex justify-between items-center mb-1">
@@ -176,7 +176,7 @@ window.openMasterOpForm = function(cardData = null) {
                         </span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                     </button>
-                    <div id="mop-sec-pmcs" class="p-3 grid grid-cols-1 sm:grid-cols-3 gap-3 hidden">
+                    <div id="mop-sec-pmcs" class="p-3 grid grid-cols-1 sm:grid-cols-3 gap-3">
                         <div><label class="block text-[9px] font-black uppercase text-purple-400/80 tracking-wider mb-1">Vehicle / Asset ID</label><input type="text" id="mop-veh-id" maxlength="20" value="${vehId}" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-white focus:border-purple-500 focus:outline-none" placeholder="BearCat 1 / Boat 4"></div>
                         <div><label class="block text-[9px] font-black uppercase text-purple-400/80 tracking-wider mb-1">Fuel / Battery Status</label><input type="text" id="mop-veh-fuel" maxlength="20" value="${vehFuel}" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-white focus:border-purple-500 focus:outline-none" placeholder="Full / 100%"></div>
                         <div><label class="block text-[9px] font-black uppercase text-purple-400/80 tracking-wider mb-1">Start / End Mileage</label><input type="text" id="mop-veh-miles" maxlength="20" value="${vehMiles}" class="w-full bg-slate-950 border border-slate-700 rounded p-1.5 text-xs text-white focus:border-purple-500 focus:outline-none" placeholder="54,000"></div>
@@ -195,7 +195,7 @@ window.openMasterOpForm = function(cardData = null) {
                             <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                         </div>
                     </button>
-                    <div id="mop-sec-chk" class="p-2.5 space-y-2 hidden max-h-80 custom-scrollbar">
+                    <div id="mop-sec-chk" class="p-2.5 space-y-2 max-h-80 custom-scrollbar">
                         <div id="mop-checklist-container" class="space-y-1.5"></div>
                     </div>
                 </div>
@@ -208,7 +208,7 @@ window.openMasterOpForm = function(cardData = null) {
                         </span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-slate-400"></i>
                     </button>
-                    <div id="mop-sec-aar" class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3 hidden">
+                    <div id="mop-sec-aar" class="p-3 grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
                             <div class="flex justify-between items-center mb-1">
                                 <label class="text-[9px] font-black uppercase text-amber-500/80 tracking-wider">Sustains (What went right)</label>

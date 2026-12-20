@@ -367,56 +367,222 @@
     // 6. CAMERA SCANNER HELPER (Supports BarcodeDetector API + File Upload)
     // -------------------------------------------------------------------------
     window.launchIntelScanner = function(targetType, onResultCallback) {
-        // Create an invisible file input configured for environmental camera capture
-        let input = document.getElementById('field-intel-camera-input');
-        if (!input) {
-            input = document.createElement('input');
-            input.type = 'file';
-            input.id = 'field-intel-camera-input';
-            input.accept = 'image/*';
-            input.setAttribute('capture', 'environment');
-            input.style.display = 'none';
-            document.body.appendChild(input);
-        }
-
-        input.onchange = async (e) => {
-            const file = e.target.files && e.target.files[0];
-            if (!file) return;
-
+        const processImageSource = async (imgSource) => {
             if (window.pushTacLog) window.pushTacLog(`ANALYZING ${targetType.toUpperCase()} IMAGE...`, "SYS");
 
-            // Use native BarcodeDetector if available in browser (Android Chrome, Edge)
             if ('BarcodeDetector' in window) {
                 try {
                     const detector = new window.BarcodeDetector({
                         formats: ['pdf417', 'code_128', 'code_39', 'qr_code', 'data_matrix']
                     });
-                    const imgBitmap = await createImageBitmap(file);
+                    const imgBitmap = await createImageBitmap(imgSource);
                     const barcodes = await detector.detect(imgBitmap);
                     if (barcodes && barcodes.length > 0) {
                         const rawVal = barcodes[0].rawValue;
                         if (window.pushTacLog) window.pushTacLog(`BARCODE DETECTED (${barcodes[0].format})`, "SUCCESS");
                         onResultCallback(rawVal, barcodes[0].format);
-                        return;
+                        return true;
                     }
                 } catch (detErr) {
                     console.warn("BarcodeDetector fallback:", detErr);
                 }
             }
 
-            // Fallback reader or prompt
-            const reader = new FileReader();
-            reader.onload = () => {
-                // If barcode detector wasn't supported, let user confirm or manual type
-                const manual = prompt(`Could not auto-read raw barcode from this image. Enter/paste the raw text, number, or VIN:`);
-                if (manual) {
-                    onResultCallback(manual, 'MANUAL_INPUT');
+            if (typeof window.ensureTesseract === 'function') {
+                try {
+                    if (window.pushTacLog) window.pushTacLog(`RUNNING OCR ON ${targetType.toUpperCase()}...`, "SYS");
+                    await window.ensureTesseract();
+                    if (window.Tesseract) {
+                        const ocrRes = await window.Tesseract.recognize(imgSource, 'eng');
+                        const ocrText = (ocrRes && ocrRes.data && ocrRes.data.text) ? ocrRes.data.text : '';
+                        if (ocrText.trim()) {
+                            if (targetType === 'vehicle vin') {
+                                const vinMatch = ocrText.toUpperCase().match(/\b[A-HJ-NPR-Z0-9]{17}\b/);
+                                if (vinMatch) {
+                                    if (window.pushTacLog) window.pushTacLog(`OCR VIN DETECTED: ${vinMatch[0]}`, "SUCCESS");
+                                    onResultCallback(vinMatch[0], 'OCR_VIN');
+                                    return true;
+                                }
+                            } else if (targetType === 'driver license') {
+                                const upper = ocrText.toUpperCase();
+                                const dlMatch = upper.match(/(?:DLN?|LIC(?:ENSE)?|ID|NO\.?)[:#\s-]*([A-Z0-9]{6,14})/);
+                                const stateMatch = upper.match(/\b(AL|AK|AZ|AR|CA|CO|CT|DE|FL|GA|HI|ID|IL|IN|IA|KS|KY|LA|ME|MD|MA|MI|MN|MS|MO|MT|NE|NV|NH|NJ|NM|NY|NC|ND|OH|OK|OR|PA|RI|SC|SD|TN|TX|UT|VT|VA|WA|WV|WI|WY|DC)\b/);
+                                const dobMatch = upper.match(/(?:DOB|BIRTH)[:\s]*(\d{2})[\/\-](\d{2})[\/\-](\d{4})/);
+                                const lines = upper.split(/\r?\n/).map(l => l.replace(/[^A-Z0-9\s,'-]/g, '').trim()).filter(l => l.length >= 3);
+                                const nameLine = lines.find(l => /^[A-Z][A-Z'\-]{1,20}(?:,\s*|\s+)[A-Z][A-Z'\-]{1,20}/.test(l) && !/DRIVER|LICENSE|STATE|TEXAS|CLASS|REST|ENDORSE|EXP|ISS|DOB|SEX|HGT|WGT|EYES/.test(l)) || '';
+                                const dlNum = dlMatch ? dlMatch[1] : '';
+                                if (dlNum || nameLine) {
+                                    let first = '', last = '';
+                                    if (nameLine.includes(',')) {
+                                        const pts = nameLine.split(',');
+                                        last = (pts[0] || '').trim();
+                                        first = (pts[1] || '').trim().split(/\s+/)[0] || '';
+                                    } else if (nameLine) {
+                                        const pts = nameLine.split(/\s+/);
+                                        first = pts[0] || '';
+                                        last = pts.slice(1).join(' ') || '';
+                                    }
+                                    const dobAamva = dobMatch ? `${dobMatch[1]}${dobMatch[2]}${dobMatch[3]}` : '';
+                                    const synth = [
+                                        '@',
+                                        'ANSI 636000080002DL',
+                                        last ? `DCS${last}` : '',
+                                        first ? `DAC${first}` : '',
+                                        (!first && !last && nameLine) ? `DAA${nameLine}` : '',
+                                        dlNum ? `DAQ${dlNum}` : '',
+                                        stateMatch ? `DAJ${stateMatch[1]}` : '',
+                                        dobAamva ? `DBB${dobAamva}` : ''
+                                    ].filter(Boolean).join('\n');
+                                    if (window.pushTacLog) window.pushTacLog(`OCR ID EXTRACTED: ${first} ${last} ${dlNum}`.trim(), "SUCCESS");
+                                    onResultCallback(synth, 'OCR_DL');
+                                    return true;
+                                }
+                            } else {
+                                onResultCallback(ocrText.trim(), 'OCR_TEXT');
+                                return true;
+                            }
+                        }
+                    }
+                } catch (ocrErr) {
+                    console.warn("Tesseract OCR fallback note:", ocrErr);
                 }
-            };
-            reader.readAsDataURL(file);
+            }
+            return false;
         };
 
-        input.click();
+        // Fallback file picker
+        const openFileFallback = () => {
+            let input = document.getElementById('field-intel-camera-input');
+            if (!input) {
+                input = document.createElement('input');
+                input.type = 'file';
+                input.id = 'field-intel-camera-input';
+                input.accept = 'image/*';
+                input.setAttribute('capture', 'environment');
+                input.style.display = 'none';
+                document.body.appendChild(input);
+            }
+            input.onchange = async (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const ok = await processImageSource(file);
+                if (!ok) {
+                    const manual = prompt(`Could not auto-read ${targetType} from this image.\n\nTip: Scan the PDF417 barcode on the BACK of the ID.\nOr enter/paste the raw text, DL#, or VIN here:`);
+                    if (manual) onResultCallback(manual, 'MANUAL_INPUT');
+                }
+            };
+            input.value = '';
+            input.click();
+        };
+
+        // Live Camera Scanner Modal with Laser Reticle
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            openFileFallback();
+            return;
+        }
+
+        const existingModal = document.getElementById('trc-live-barcode-modal');
+        if (existingModal) existingModal.remove();
+
+        const modal = document.createElement('div');
+        modal.id = 'trc-live-barcode-modal';
+        modal.style.cssText = 'position:fixed;inset:0;z-index:200000;background:rgba(2,6,23,0.95);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:12px;';
+        modal.innerHTML = `
+            <div style="width:100%;max-width:480px;background:#090d16;border:2px solid #a855f7;border-radius:12px;overflow:hidden;box-shadow:0 0 30px rgba(168,85,247,0.4);">
+                <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 14px;background:#0f172a;border-bottom:1px solid #1e293b;">
+                    <span style="color:#d8b4fe;font-family:monospace;font-weight:900;font-size:12px;letter-spacing:0.08em;text-transform:uppercase;">LIVE ${targetType.toUpperCase()} SCANNER</span>
+                    <button type="button" id="trc-scan-close-btn" style="background:#991b1b;color:white;border:1px solid #ef4444;border-radius:6px;padding:4px 10px;font-size:10px;font-weight:900;cursor:pointer;">✕ CLOSE</button>
+                </div>
+                <div style="position:relative;width:100%;height:300px;background:black;overflow:hidden;">
+                    <video id="trc-scan-video" autoplay playsinline muted style="width:100%;height:100%;object-fit:cover;"></video>
+                    <!-- Reference Alignment Box & Center Laser Line -->
+                    <div id="trc-scan-reticle" style="position:absolute;inset:24px 18px;border:2px solid rgba(168,85,247,0.85);border-radius:8px;box-shadow:0 0 0 9999px rgba(0,0,0,0.45);pointer-events:none;display:flex;align-items:center;justify-content:center;">
+                        <div id="trc-scan-laser" style="width:94%;height:2px;background:#ef4444;box-shadow:0 0 12px #ef4444,0 0 4px #ffffff;"></div>
+                    </div>
+                    <div id="trc-scan-status" style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.8);color:#e2e8f0;padding:4px 10px;border-radius:999px;font-family:monospace;font-size:10px;font-weight:bold;white-space:nowrap;border:1px solid #334155;">
+                        ALIGN BARCODE ON RED LINE...
+                    </div>
+                </div>
+                <div style="display:flex;gap:8px;padding:10px;background:#0f172a;border-top:1px solid #1e293b;">
+                    <button type="button" id="trc-scan-snap-btn" style="flex:1;background:#7e22ce;color:white;border:1px solid #a855f7;border-radius:8px;padding:9px;font-size:11px;font-weight:900;text-transform:uppercase;cursor:pointer;">📷 SNAP / OCR</button>
+                    <button type="button" id="trc-scan-upload-btn" style="background:#1e293b;color:#cbd5e1;border:1px solid #475569;border-radius:8px;padding:9px 12px;font-size:11px;font-weight:900;text-transform:uppercase;cursor:pointer;">📁 PHOTO</button>
+                </div>
+            </div>
+        `;
+        document.body.appendChild(modal);
+
+        let stream = null;
+        let scanTimer = null;
+        let stopped = false;
+
+        const cleanup = () => {
+            stopped = true;
+            if (scanTimer) { clearInterval(scanTimer); scanTimer = null; }
+            if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null; }
+            modal.remove();
+        };
+
+        document.getElementById('trc-scan-close-btn').onclick = cleanup;
+        document.getElementById('trc-scan-upload-btn').onclick = () => { cleanup(); openFileFallback(); };
+
+        document.getElementById('trc-scan-snap-btn').onclick = async () => {
+            const vid = document.getElementById('trc-scan-video');
+            const stEl = document.getElementById('trc-scan-status');
+            if (!vid || !vid.videoWidth) return;
+            if (stEl) stEl.textContent = 'READING IMAGE...';
+            const c = document.createElement('canvas');
+            c.width = vid.videoWidth; c.height = vid.videoHeight;
+            c.getContext('2d').drawImage(vid, 0, 0);
+            const blob = await new Promise(res => c.toBlob(res, 'image/jpeg', 0.92));
+            if (blob) {
+                const ok = await processImageSource(blob);
+                if (ok) { cleanup(); return; }
+            }
+            if (stEl) stEl.textContent = 'NO MATCH — ALIGN BARCODE & TRY AGAIN';
+        };
+
+        navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+            audio: false
+        }).then(mediaStream => {
+            if (stopped) { mediaStream.getTracks().forEach(t => t.stop()); return; }
+            stream = mediaStream;
+            const vid = document.getElementById('trc-scan-video');
+            if (vid) vid.srcObject = stream;
+
+            if ('BarcodeDetector' in window) {
+                const detector = new window.BarcodeDetector({
+                    formats: ['pdf417', 'code_128', 'code_39', 'qr_code', 'data_matrix']
+                });
+                scanTimer = setInterval(async () => {
+                    if (stopped || !vid || vid.readyState < 2 || !vid.videoWidth) return;
+                    try {
+                        const barcodes = await detector.detect(vid);
+                        if (barcodes && barcodes.length > 0) {
+                            const rawVal = barcodes[0].rawValue;
+                            const fmt = barcodes[0].format;
+                            const ret = document.getElementById('trc-scan-reticle');
+                            const las = document.getElementById('trc-scan-laser');
+                            const stEl = document.getElementById('trc-scan-status');
+                            if (ret) ret.style.borderColor = '#10b981';
+                            if (las) { las.style.background = '#10b981'; las.style.boxShadow = '0 0 14px #10b981'; }
+                            if (stEl) { stEl.textContent = '✅ BARCODE LOCKED!'; stEl.style.color = '#34d399'; }
+                            if (window.pushTacLog) window.pushTacLog(`BARCODE DETECTED (${fmt})`, "SUCCESS");
+                            setTimeout(() => {
+                                cleanup();
+                                onResultCallback(rawVal, fmt);
+                            }, 180);
+                        }
+                    } catch (e) {}
+                }, 200);
+            } else {
+                const stEl = document.getElementById('trc-scan-status');
+                if (stEl) stEl.textContent = 'TAP "SNAP / OCR" TO READ FRONT OF ID';
+            }
+        }).catch(() => {
+            cleanup();
+            openFileFallback();
+        });
     };
 
     // -------------------------------------------------------------------------
