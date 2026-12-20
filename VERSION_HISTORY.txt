@@ -450,3 +450,10 @@ v8.77.4.6 - REAL ISR CAPTURES: SNAPSHOT TO VAULT, PIN TO MAP, & WEBM RECORDER
   - MediaRecorder stream capture of live canvas feed.
   - Saves recorded video clip thumbnail and metadata to Intel Vault.
   - Automatically triggers operator download of high-def .webm video clip.
+
+============================================================
+v8.77.9.1 - DEPLOYED 2026-12-20 13:37:22
+* Version auto-bumped from v8.77.9.0
+* Service Worker cache updated to: trc-v8.77.9.1
+* All tactical systems: OPERATIONAL
+* Toast updater: ACTIVE - users will see update prompt on next app open

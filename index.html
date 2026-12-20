@@ -602,6 +602,118 @@ try {
 
 
 
+    <!-- LOCAL_TESTING_BANNER_START -->
+    <div id="local-testing-banner" style="background: repeating-linear-gradient(45deg, #7f1d1d, #7f1d1d 10px, #991b1b 10px, #991b1b 20px); border-bottom: 2px solid #ef4444; color: white; text-align: center; font-family: monospace; font-size: 10px; font-weight: bold; padding: 6px; letter-spacing: 0.05em; z-index: 99999; position: relative; display: flex; align-items: center; justify-content: center; gap: 15px; flex-wrap: wrap;">
+        <span>⚠️ LOCAL TESTING ENVIRONMENT - DO NOT PUSH TO PRODUCTION ⚠️</span>
+        <button id="snapshot-btn" onclick="takeSnapshotBackground()" style="background: #10b981; border: 1px solid #34d399; color: black; font-size: 8px; font-weight: 900; padding: 2px 8px; border-radius: 3px; cursor: pointer; text-transform: uppercase; font-family: monospace; transition: all 0.2s;">📸 DRAFT SNAPSHOT v8.77.9.1</button>
+        <button id="stage-btn" onclick="stageToProduction()" style="background: #3b82f6; border: 1px solid #60a5fa; color: white; font-size: 8px; font-weight: 900; padding: 2px 8px; border-radius: 3px; cursor: pointer; text-transform: uppercase; font-family: monospace; transition: all 0.2s; white-space: nowrap;">🚀 STAGE TO "READY TO BE PUSHED"</button>
+    </div>
+    <script>
+        (function() {
+            const h = location.hostname;
+            const isLocal = h === 'localhost' || h === '127.0.0.1' || h.startsWith('192.168.') || h.startsWith('10.') || /^172\.(1[6-9]|2\d|3[0-1])\./.test(h);
+            if (!isLocal) {
+                const b = document.getElementById('local-testing-banner');
+                if (b) b.style.display = 'none';
+            }
+        })();
+
+        function takeSnapshotBackground() {
+            const btn = document.getElementById('snapshot-btn');
+            btn.innerText = '⏳ BUMPING VERSION...';
+            btn.style.background = '#4b5563';
+            btn.style.borderColor = '#9ca3af';
+            btn.disabled = true;
+
+            fetch('/api/take-snapshot', { method: 'POST', headers: { 'Authorization': 'Bearer PFtEpubjGS_qHkB-vFTkjdRbRZfqpdpUdCIXtCDin8A' } })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                if (data.status === 'success') {
+                    const ver = data.version || 'NEW';
+                    btn.innerText = `✅ DRAFTED ${ver}!`;
+                    btn.style.background = '#10b981';
+                    btn.style.borderColor = '#34d399';
+                    btn.style.color = 'black';
+                    if (typeof window.APP_VERSION !== 'undefined') window.APP_VERSION = ver;
+                    const hdrVer = document.getElementById('header-version-display');
+                    if (hdrVer) hdrVer.innerText = ver;
+                    setTimeout(() => {
+                        btn.innerText = `📸 DRAFT SNAPSHOT ${ver}`;
+                        btn.style.background = '#10b981';
+                        btn.style.borderColor = '#34d399';
+                        btn.style.color = 'black';
+                    }, 3000);
+                } else {
+                    alert('Draft Error: ' + data.message);
+                    btn.innerText = '❌ DRAFT FAILED';
+                    btn.style.background = '#dc2626';
+                    btn.style.borderColor = '#f87171';
+                    btn.style.color = 'white';
+                    setTimeout(() => {
+                        btn.innerText = '📸 DRAFT SNAPSHOT';
+                        btn.style.background = '#10b981';
+                        btn.style.borderColor = '#34d399';
+                        btn.style.color = 'black';
+                    }, 3000);
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                alert('⚠️ Network Error — Is run_secure_server.py running from TacticalRangeCard-V8?');
+                btn.innerText = '📸 DRAFT SNAPSHOT';
+                btn.style.background = '#10b981';
+                btn.style.borderColor = '#34d399';
+                btn.style.color = 'black';
+            });
+        }
+
+        function stageToProduction() {
+            const btn = document.getElementById('stage-btn');
+            const originalText = btn.innerText;
+            btn.innerText = '⏳ COMPILING...';
+            btn.style.background = '#4b5563';
+            btn.disabled = true;
+
+            fetch('/api/production_stage', { method: 'POST', headers: { 'Authorization': 'Bearer PFtEpubjGS_qHkB-vFTkjdRbRZfqpdpUdCIXtCDin8A' } })
+            .then(res => res.json())
+            .then(data => {
+                btn.disabled = false;
+                if (data.status === 'success') {
+                    btn.innerText = '✅ STAGED! CHECK "READY TO BE PUSHED" FOLDER';
+                    btn.style.background = '#10b981';
+                    btn.style.borderColor = '#34d399';
+                    btn.style.color = 'black';
+                    setTimeout(() => {
+                        btn.innerText = originalText;
+                        btn.style.background = '#3b82f6';
+                        btn.style.borderColor = '#60a5fa';
+                        btn.style.color = 'white';
+                    }, 4000);
+                } else {
+                    alert('Stage Error: ' + data.message);
+                    btn.innerText = '❌ STAGE FAILED';
+                    btn.style.background = '#dc2626';
+                    setTimeout(() => {
+                        btn.innerText = originalText;
+                        btn.style.background = '#3b82f6';
+                        btn.style.borderColor = '#60a5fa';
+                        btn.style.color = 'white';
+                    }, 3000);
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                alert('⚠️ Network Error — Is run_secure_server.py running from TacticalRangeCard-V8?');
+                btn.innerText = originalText;
+                btn.style.background = '#3b82f6';
+                btn.style.borderColor = '#60a5fa';
+                btn.style.color = 'white';
+            });
+        }
+    </script>
+    <!-- LOCAL_TESTING_BANNER_END -->
+
     <div id="mainLayout" class="flex flex-col lg:flex-row h-screen lg:overflow-hidden">
 
         
@@ -618,18 +730,20 @@ try {
 
                         <i data-lucide="crosshair" class="w-5 h-5 md:w-6 md:h-6 text-neon-green shrink-0"></i>
 
-                        <span class="leading-tight">Tactical Range Card <span id="header-version-display" onclick="window.openVersionHistoryModal()" class="text-white font-bold text-[10px] md:text-xs lowercase italic bg-white/10 px-1 md:px-2 rounded border border-white/30 ml-1 cursor-pointer hover:bg-white/25 transition-all shadow-sm" title="Click to view Version History & Changelog"></span></span>
+                        <span class="leading-tight">Tactical Range Card <span id="header-version-display" class="text-white font-bold text-[10px] md:text-xs lowercase italic bg-white/10 px-1 md:px-2 rounded border border-white/30 ml-1 shadow-sm" title="Tactical Range Card Version"></span></span>
 
                     </h1>
 
                     <div class="flex flex-col items-center justify-center gap-2 border-t border-gray-800/50 pt-2 w-full">
-                        <!-- Tier 1: Action Icons -->
-                        <div class="flex items-center justify-center gap-2 md:gap-3 flex-wrap">
-                            <!-- Day / Night Mode Toggle -->
+                        <!-- Day / Night Mode Toggle (Centered above icons) -->
+                        <div class="flex items-center justify-center w-full">
                             <button id="theme-toggle-btn" onclick="window.toggleDayNightMode()" class="p-1 px-2.5 flex items-center justify-center gap-1.5 transition-all shrink-0 bg-amber-950/40 border border-amber-500/60 rounded-md text-amber-300 hover:text-white font-black text-[9px] md:text-[10px] uppercase tracking-wider shadow cursor-pointer" title="Toggle Day / Night Mode" aria-label="Toggle Day / Night Mode">
                                 <i id="theme-toggle-icon" data-lucide="sun" class="w-4 h-4 text-amber-400"></i>
                                 <span id="theme-toggle-label">DAY</span>
                             </button>
+                        </div>
+                        <!-- Tier 1: Action Icons -->
+                        <div class="flex items-center justify-center gap-2 md:gap-3 flex-wrap">
                             <button id="siren-deterrent-btn" class="p-1 flex items-center justify-center transition-colors shrink-0 bg-red-950/30 border border-red-500/50 rounded shadow-md shadow-red-900/40" style="color:#ef4444;" title="Emergency Siren Deterrent" aria-label="Siren">
                                 <i data-lucide="megaphone" class="w-5 h-5 md:w-6 md:h-6" style="color:#ef4444;"></i>
                             </button>
@@ -7349,7 +7463,7 @@ try {
 
     <script>
 
-        window.APP_VERSION = 'v8.77.9.0';
+        window.APP_VERSION = 'v8.77.9.1';
 
         if(document.getElementById('header-version-display')) {
 
@@ -7450,7 +7564,7 @@ try {
 
             if ('serviceWorker' in navigator && window.location.protocol !== 'file:') {
 
-                navigator.serviceWorker.register('./sw.js').then(function(reg) {
+                navigator.serviceWorker.register('./sw.js?v=v8.77.9.1').then(function(reg) {
                     console.log('[SW] Registered:', reg.scope);
                     // Check for updates periodically
                     reg.addEventListener('updatefound', () => {
@@ -8647,7 +8761,7 @@ try {
             </div>
             <!-- Footer -->
             <div class="mt-3 pt-3 border-t border-slate-800 flex justify-between items-center text-[10px] text-slate-400 shrink-0">
-                <span>CURRENT VERSION: <strong class="text-emerald-400">v8.77.9.0</strong></span>
+                <span>CURRENT VERSION: <strong class="text-emerald-400">v8.77.9.1</strong></span>
                 <button type="button" onclick="window.closeVersionHistoryModal()" class="bg-slate-800 hover:bg-slate-700 text-white px-3 py-1.5 rounded font-bold uppercase transition-all cursor-pointer">CLOSE</button>
             </div>
         </div>

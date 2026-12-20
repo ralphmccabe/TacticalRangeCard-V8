@@ -8208,6 +8208,9 @@ function initializeTacticalDashboard2() {
 
     // AUTO-EXPAND PANEL ON TAP/CLICK
     document.querySelectorAll('.dash-panel').forEach(panel => {
+        // Keep main camera viewport (#panel-mainview) in minimized/normal mode unless its maximize/minimize button is clicked
+        if (panel.id === 'panel-mainview') return;
+
         // Add a style to suggest interactivity
         panel.style.cursor = 'pointer';
         

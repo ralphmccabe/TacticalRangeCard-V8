@@ -205,16 +205,25 @@ async function connectToLiveKit(missionId, callsign, role, freq) {
             window.activeMicStream = null;
         }
 
-        const apiKey    = 'APITy5FkUwwNzcw';
-        const apiSecret = 'vIlpkOpK11f0jeATaTPz2Oni6UaB6lTkK4LycHudrI2';
-        const header  = { alg: 'HS256', typ: 'JWT' };
-        const payload = {
-            iss: apiKey, sub: callsign, name: callsign,
-            exp: Math.floor(Date.now() / 1000) + 43200,
-            nbf: Math.floor(Date.now() / 1000) - 10,
-            video: { roomJoin: true, room: roomName },
-        };
-        var token = KJUR.jws.JWS.sign(null, header, payload, { utf8: apiSecret });
+        var supabaseUrl = window.SUPABASE_URL || 'https://nvnwqcfgpwzheekninle.supabase.co';
+        var supabaseKey = window.SUPABASE_KEY || 'sb_publishable_si9fg-bURw3K5yprgAgifw_Eez79zU0';
+        var tokenRes = await fetch(supabaseUrl + '/functions/v1/livekit-token', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': supabaseKey,
+                'Authorization': 'Bearer ' + supabaseKey
+            },
+            body: JSON.stringify({ roomName: roomName, callsign: callsign })
+        });
+        if (!tokenRes.ok) {
+            throw new Error('Token fetch failed: HTTP ' + tokenRes.status);
+        }
+        var tokenData = await tokenRes.json();
+        var token = tokenData && tokenData.token;
+        if (!token) {
+            throw new Error((tokenData && tokenData.error) || 'Empty LiveKit token');
+        }
         var wsUrl = 'wss://tacticlerangecardv-8-xp5phgeh.livekit.cloud';
 
         if (!window.LivekitClient) {
